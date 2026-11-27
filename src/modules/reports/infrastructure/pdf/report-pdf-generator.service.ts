@@ -8,6 +8,11 @@ import { ReferringDoctor } from 'src/modules/referrals/domain/doctor/referring-d
 import { StructuredNormalRange } from 'src/modules/panels/domain/panel/value-objects/normal-range.value-object';
 import { NormalRangeTypeEnum } from 'src/modules/panels/domain/panel/enums/normal-range-type.enum';
 import { SexEnum } from 'src/modules/shared/domain/enums/sex.enum';
+import {
+  PDF_LAYOUT_CONSTANTS,
+  ensurePdfPageSpace,
+  resolvePdfPrintLayout,
+} from './report-pdf-layout.helper';
 
 export interface GenerateReportPdfOptions {
   report: Report;
@@ -15,6 +20,7 @@ export interface GenerateReportPdfOptions {
   pathologist?: Profile | null;
   referringDoctor?: ReferringDoctor | null;
   publicAppUrl?: string;
+  compress?: boolean;
 }
 
 @Injectable()
@@ -22,7 +28,8 @@ export class ReportPdfGeneratorService {
   private readonly logger = new Logger(ReportPdfGeneratorService.name);
 
   async generatePdf(options: GenerateReportPdfOptions): Promise<Buffer> {
-    const { report, lab, pathologist, referringDoctor, publicAppUrl } = options;
+    const { report, lab, pathologist, referringDoctor, publicAppUrl, compress = true } = options;
+    const layout = resolvePdfPrintLayout(lab.printSettings);
 
     const baseUrl = publicAppUrl || 'https://labos.app';
     const verifyUrl = `${baseUrl}/api/v1/public/reports/${report.shareToken}`;
@@ -37,8 +44,14 @@ export class ReportPdfGeneratorService {
       try {
         const doc = new PDFDocument({
           size: 'A4',
-          margin: 40,
+          margins: {
+            top: layout.contentTopY,
+            bottom: 24,
+            left: PDF_LAYOUT_CONSTANTS.pageMarginPt,
+            right: PDF_LAYOUT_CONSTANTS.pageMarginPt,
+          },
           bufferPages: true,
+          compress,
         });
 
         const chunks: Buffer[] = [];
@@ -51,59 +64,63 @@ export class ReportPdfGeneratorService {
         const textMuted = '#64748b';
         const borderColor = '#cbd5e1';
 
-        // 1. Top Decorative Header Bar
-        doc.rect(40, 40, 515, 4).fill(accentColor);
+        let cursorY = layout.contentTopY;
 
-        // 2. Lab Header Details
-        let cursorY = 52;
-        doc
-          .font('Helvetica-Bold')
-          .fontSize(18)
-          .fillColor(accentColor)
-          .text(lab.name || 'DIAGNOSTIC PATHOLOGY LABORATORY', 40, cursorY);
+        if (!layout.suppressHeader) {
+          // 1. Top Decorative Header Bar
+          doc.rect(40, 40, 515, 4).fill(accentColor);
 
-        cursorY = doc.y + 2;
-
-        if (lab.tagline) {
+          // 2. Lab Header Details
+          cursorY = 52;
           doc
-            .font('Helvetica-Oblique')
-            .fontSize(9)
-            .fillColor(textMuted)
-            .text(lab.tagline, 40, cursorY);
+            .font('Helvetica-Bold')
+            .fontSize(18)
+            .fillColor(accentColor)
+            .text(lab.name || 'DIAGNOSTIC PATHOLOGY LABORATORY', 40, cursorY);
+
           cursorY = doc.y + 2;
+
+          if (lab.tagline) {
+            doc
+              .font('Helvetica-Oblique')
+              .fontSize(9)
+              .fillColor(textMuted)
+              .text(lab.tagline, 40, cursorY);
+            cursorY = doc.y + 2;
+          }
+
+          const addressText = lab.address || 'Standard Laboratory Address, India';
+          const contactText =
+            lab.phoneNumbers && lab.phoneNumbers.length > 0
+              ? `Phone: ${lab.phoneNumbers.join(', ')}`
+              : 'Phone: Contact Laboratory Helpdesk';
+
+          doc
+            .font('Helvetica')
+            .fontSize(8)
+            .fillColor(primaryDark)
+            .text(`${addressText} | ${contactText}`, 40, cursorY);
+
+          cursorY = doc.y + 3;
+
+          doc
+            .font('Helvetica-Bold')
+            .fontSize(7.5)
+            .fillColor('#047857')
+            .text('NABL / ISO 15189 COMPLIANT CLINICAL REPORTING', 40, cursorY);
+
+          cursorY = doc.y + 6;
+
+          // Divider Line
+          doc
+            .strokeColor(borderColor)
+            .lineWidth(0.75)
+            .moveTo(40, cursorY)
+            .lineTo(555, cursorY)
+            .stroke();
+
+          cursorY += 8;
         }
-
-        const addressText = lab.address || 'Standard Laboratory Address, India';
-        const contactText =
-          lab.phoneNumbers && lab.phoneNumbers.length > 0
-            ? `Phone: ${lab.phoneNumbers.join(', ')}`
-            : 'Phone: Contact Laboratory Helpdesk';
-
-        doc
-          .font('Helvetica')
-          .fontSize(8)
-          .fillColor(primaryDark)
-          .text(`${addressText} | ${contactText}`, 40, cursorY);
-
-        cursorY = doc.y + 3;
-
-        doc
-          .font('Helvetica-Bold')
-          .fontSize(7.5)
-          .fillColor('#047857')
-          .text('NABL / ISO 15189 COMPLIANT CLINICAL REPORTING', 40, cursorY);
-
-        cursorY = doc.y + 6;
-
-        // Divider Line
-        doc
-          .strokeColor(borderColor)
-          .lineWidth(0.75)
-          .moveTo(40, cursorY)
-          .lineTo(555, cursorY)
-          .stroke();
-
-        cursorY += 8;
 
         // 3. Patient Demographic & Clinical Order Box
         const patientBoxY = cursorY;
@@ -200,6 +217,7 @@ export class ReportPdfGeneratorService {
         // If report has panels, iterate by panel
         if (panels.length > 0) {
           for (const panel of panels) {
+            cursorY = ensurePdfPageSpace(doc, cursorY, 34, layout);
             // Panel Header Banner
             doc.rect(40, cursorY, 515, 14).fill('#e2e8f0');
             doc
@@ -308,11 +326,8 @@ export class ReportPdfGeneratorService {
 
               cursorY += rowHeight;
 
-              // Check if near bottom of page
-              if (cursorY > 700) {
-                doc.addPage();
-                cursorY = 40;
-              }
+              // Check if near bottom of page cleanly respecting footer band
+              cursorY = ensurePdfPageSpace(doc, cursorY, rowHeight, layout);
             }
 
             cursorY += 6;
@@ -320,6 +335,7 @@ export class ReportPdfGeneratorService {
         } else {
           // Fallback if no panels joined
           for (const val of values) {
+            cursorY = ensurePdfPageSpace(doc, cursorY, 16, layout);
             const param = val.parameter;
             const isAbnormal = val.isOutOfRange;
             const rowHeight = 16;
@@ -379,6 +395,7 @@ export class ReportPdfGeneratorService {
         // 6. Clinical Remarks Box (if any)
         if (report.remarks) {
           cursorY += 6;
+          cursorY = ensurePdfPageSpace(doc, cursorY, 42, layout);
           doc
             .roundedRect(40, cursorY, 515, 34, 3)
             .fillAndStroke('#fffbeb', '#fde68a');
@@ -398,8 +415,8 @@ export class ReportPdfGeneratorService {
           cursorY += 42;
         }
 
-        // 7. Footer & Verification Section (At bottom of page)
-        const footerY = 720;
+        // 7. Footer & Verification Section (Respects pre-printed footer margin when active)
+        const footerY = layout.footerY;
 
         // Horizontal Footer Rule
         doc
@@ -463,18 +480,20 @@ export class ReportPdfGeneratorService {
             align: 'right',
           });
 
-        // Bottom Disclaimer Bar
-        doc
-          .font('Helvetica')
-          .fontSize(5.5)
-          .fillColor(textMuted)
-          .text(
-            lab.footerNote ||
-              'Medical diagnostic report for clinical correlation. Not valid for medico-legal purposes.',
-            40,
-            800,
-            { width: 515, align: 'center' },
-          );
+        if (!layout.suppressFooterNote) {
+          // Bottom Disclaimer Bar (Suppressed when bottom stationery pad is pre-printed)
+          doc
+            .font('Helvetica')
+            .fontSize(5.5)
+            .fillColor(textMuted)
+            .text(
+              lab.footerNote ||
+                'Medical diagnostic report for clinical correlation. Not valid for medico-legal purposes.',
+              40,
+              800,
+              { width: 515, align: 'center' },
+            );
+        }
 
         doc.end();
       } catch (error) {
