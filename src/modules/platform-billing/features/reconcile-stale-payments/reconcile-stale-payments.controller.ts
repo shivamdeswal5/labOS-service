@@ -1,7 +1,9 @@
-import { Controller, Post } from '@nestjs/common';
+import { Controller, Post, UseGuards } from '@nestjs/common';
+import { SuperAdminGuard } from 'src/modules/shared/guards/super-admin.guard';
 import { ReconcileStalePaymentsHandler } from './reconcile-stale-payments.handler';
 import { ReconcileStalePaymentsCommand } from './reconcile-stale-payments.command';
 
+@UseGuards(SuperAdminGuard)
 @Controller('billing')
 export class ReconcileStalePaymentsController {
   constructor(private readonly handler: ReconcileStalePaymentsHandler) {}

@@ -1,7 +1,7 @@
 import { Controller, Put, Body } from '@nestjs/common';
+import { LAB_OWNER } from 'src/modules/labs/domain/profile/staff-access';
 import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import { CurrentUser, type AuthenticatedUser } from 'src/modules/shared/decorators/current-user.decorator';
-import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
 import { UpdateLabDto } from './update-lab.dto';
 import { UpdateLabCommand } from './update-lab.command';
 import { UpdateLabHandler } from './update-lab.handler';
@@ -11,8 +11,8 @@ import { Lab } from 'src/modules/labs/domain/lab/lab.entity';
 export class UpdateLabController {
   constructor(private readonly handler: UpdateLabHandler) {}
 
+  @Roles(...LAB_OWNER)
   @Put('current')
-  @Roles(RoleEnum.OWNER)
   async execute(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: UpdateLabDto,

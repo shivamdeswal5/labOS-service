@@ -45,7 +45,7 @@ export class TenantSubscriptionResponseDto {
       dto.labId = '';
       dto.planId = '';
       dto.planSlug = PlanSlugEnum.STARTER;
-      dto.planName = 'Starter Plan';
+      dto.planName = '';
       dto.status = SubscriptionStatusEnum.TRIALING;
       dto.billingCycle = BillingCycleEnum.MONTHLY;
       dto.trialStart = new Date().toISOString();
@@ -73,7 +73,7 @@ export class TenantSubscriptionResponseDto {
     dto.labId = subscription.labId;
     dto.planId = subscription.planId;
     dto.planSlug = (subscription.plan?.slug as PlanSlugEnum) || PlanSlugEnum.STARTER;
-    dto.planName = subscription.plan?.name || 'Starter Plan';
+    dto.planName = subscription.plan?.name ?? '';
     dto.status = subscription.status;
     dto.billingCycle = subscription.billingCycle || BillingCycleEnum.MONTHLY;
     dto.trialStart = subscription.trialStart ? new Date(subscription.trialStart).toISOString() : new Date().toISOString();

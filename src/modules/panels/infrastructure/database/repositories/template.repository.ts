@@ -33,18 +33,26 @@ export class TemplateRepository implements ITemplateRepository {
   async seedTemplatesForLab(
     labId: string,
     templateIds: string[],
+    prices: Map<string, number>,
   ): Promise<TestPanel[]> {
     const templates = await this.findByIds(templateIds);
 
     return this.dataSource.transaction(async (manager) => {
       const createdPanels: TestPanel[] = [];
 
+      const existing = await manager.find(TestPanel, { select: { name: true }, where: { labId, name: In(templates.map(({ name }) => name)) } });
+      const existingNames = new Set(existing.map(({ name }) => name));
+
       for (const template of templates) {
+        if (existingNames.has(template.name)) continue;
         const panel = manager.create(TestPanel, {
           labId,
           name: template.name,
           category: template.category,
-          price: template.defaultPrice,
+          code: template.code,
+          specimenType: template.specimenType,
+          tatMinutes: template.tatMinutes,
+          price: prices.get(template.id) ?? template.defaultPrice,
           sortOrder: 0,
         });
 

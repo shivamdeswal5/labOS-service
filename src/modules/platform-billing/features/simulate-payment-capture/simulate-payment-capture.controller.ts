@@ -1,4 +1,6 @@
 import { Controller, Post, Body, Req, BadRequestException } from '@nestjs/common';
+import { LAB_OWNER } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import { SimulatePaymentCaptureHandler } from './simulate-payment-capture.handler';
 import { SimulatePaymentCaptureCommand } from './simulate-payment-capture.command';
 import { SimulatePaymentCaptureDto } from './simulate-payment-capture.dto';
@@ -7,6 +9,7 @@ import { SimulatePaymentCaptureDto } from './simulate-payment-capture.dto';
 export class SimulatePaymentCaptureController {
   constructor(private readonly handler: SimulatePaymentCaptureHandler) {}
 
+  @Roles(...LAB_OWNER)
   @Post()
   async simulateCapture(
     @Req() req: any,

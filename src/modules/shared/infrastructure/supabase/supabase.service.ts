@@ -35,38 +35,25 @@ export class SupabaseService {
     return user;
   }
 
-  
-  async uploadFile(
-    bucket: string,
-    filePath: string,
-    fileBuffer: Buffer,
-    contentType: string,
-  ): Promise<string> {
-    let { error } = await this.client.storage
-      .from(bucket)
-      .upload(filePath, fileBuffer, {
-        contentType,
-        upsert: true,
-      });
+  /** Stores a file in a private bucket, creating the bucket the first time. Read it back with `createDownloadUrl`. */
+  async uploadPrivateFile(bucket: string, filePath: string, content: Buffer, contentType: string): Promise<void> {
+    const upload = () => this.client.storage.from(bucket).upload(filePath, content, { contentType, upsert: true });
 
-    if (error && error.message.toLowerCase().includes('bucket not found')) {
-      this.logger.warn(`Storage bucket '${bucket}' not found. Auto-creating public bucket...`);
-      await this.client.storage.createBucket(bucket, { public: true });
-      const retry = await this.client.storage
-        .from(bucket)
-        .upload(filePath, fileBuffer, {
-          contentType,
-          upsert: true,
-        });
-      error = retry.error;
+    let { error } = await upload();
+    if (error?.message.toLowerCase().includes('bucket not found')) {
+      await this.client.storage.createBucket(bucket, { public: false });
+      ({ error } = await upload());
     }
-
     if (error) {
-      this.logger.error(`Failed to upload file to ${bucket}/${filePath}: ${error.message}`);
-      throw error;
+      throw new Error(`Could not store ${bucket}/${filePath}: ${error.message}`);
     }
+  }
 
-    const { data } = this.client.storage.from(bucket).getPublicUrl(filePath);
-    return data.publicUrl;
+  async createDownloadUrl(bucket: string, filePath: string, expiresInSeconds: number): Promise<string> {
+    const { data, error } = await this.client.storage.from(bucket).createSignedUrl(filePath, expiresInSeconds);
+    if (error) {
+      throw new Error(`Could not create a download link for ${bucket}/${filePath}: ${error.message}`);
+    }
+    return data.signedUrl;
   }
 }

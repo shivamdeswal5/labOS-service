@@ -6,12 +6,14 @@ import {
   REPORT_REPOSITORY_TOKEN,
 } from 'src/modules/reports/domain/report/interfaces/report.repository.interface';
 import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/entity-not-found.exception';
-import { DomainForbiddenException } from 'src/modules/shared/domain/exceptions/domain-forbidden.exception';
+import { EntityConflictException } from 'src/modules/shared/domain/exceptions/entity-conflict.exception';
 import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
+import { NormalRange } from 'src/modules/panels/domain/panel/value-objects/normal-range.value-object';
 import { ReportStatusEnum } from 'src/modules/reports/domain/report/enums/report-status.enum';
 import { SampleStatusEnum } from 'src/modules/reports/domain/report/enums/sample-status.enum';
 import { ReportFinalizedEvent } from 'src/modules/reports/events/report-finalized.event';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ReportSignOffNotAllowedException } from 'src/modules/reports/domain/report/exceptions/report-sign-off-not-allowed.exception';
 
 @Injectable()
 export class FinalizeReportHandler {
@@ -22,7 +24,11 @@ export class FinalizeReportHandler {
   ) {}
 
   async execute(command: FinalizeReportCommand): Promise<Report> {
-    const { reportId, labId, finalizedByUserId } = command;
+    const { reportId, labId, signer } = command;
+
+    if (!signer.canSignReports()) {
+      throw new ReportSignOffNotAllowedException();
+    }
 
     const report = await this.reportRepository.findById(reportId, labId);
     if (!report) {
@@ -30,7 +36,7 @@ export class FinalizeReportHandler {
     }
 
     if (report.status === ReportStatusEnum.FINALIZED) {
-      throw new DomainForbiddenException('Report is already finalized');
+      throw new EntityConflictException('This report is already signed');
     }
 
     if (!report.values || report.values.length === 0) {
@@ -40,6 +46,15 @@ export class FinalizeReportHandler {
     report.status = ReportStatusEnum.FINALIZED;
     report.sampleStatus = SampleStatusEnum.COMPLETED;
     report.finalizedAt = new Date();
+    report.finalizedBy = signer.id;
+    report.signer = signer;
+    report.renewShareLink(report.finalizedAt);
+    report.signedPanels = report.printedPanels();
+    // A range edited after the results were typed must not leave an old high/low flag beside the new range.
+    for (const value of report.values) {
+      const { normalRange } = report.parameterOf(value.parameterId);
+      value.isOutOfRange = NormalRange.isOutOfRange(normalRange, value.value, report.patient?.sex);
+    }
 
     const finalized = await this.reportRepository.save(report);
 
@@ -57,7 +72,7 @@ export class FinalizeReportHandler {
         finalized.refByDoctorId,
         finalized.reportNumber,
         finalized.finalizedAt!,
-        finalizedByUserId,
+        signer.id,
         totalPrice,
       ),
     );

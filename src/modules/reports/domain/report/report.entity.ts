@@ -21,6 +21,14 @@ import { Patient } from '../patient/patient.entity';
 import { ReportValue } from './report-value.entity';
 import { ReportAmendment } from './report-amendment.entity';
 import { ReportPanel } from './report-panel.entity';
+import { Profile } from 'src/modules/labs/domain/profile/profile.entity';
+import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
+import { type PrintedPanel, type PrintedParameter, toPrintedPanel } from './printed-panel';
+import { ReportNotSignedYetException } from './exceptions/report-not-signed-yet.exception';
+import { ReportShareLinkExpiredException } from './exceptions/report-share-link-expired.exception';
+
+/** How long a patient's link works after the report is signed, amended or renewed. */
+const SHARE_LINK_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
 
 @Entity('reports')
 @Index(['labId', 'reportNumber'], { unique: true })
@@ -71,11 +79,23 @@ export class Report extends BaseDomainEntity {
   @Column({ type: 'timestamptz', name: 'finalized_at', nullable: true })
   finalizedAt: Date | null;
 
+  /** Profile of the person who signed the report: who finalized it, or who last amended it. */
+  @Column({ type: 'uuid', name: 'finalized_by', nullable: true })
+  finalizedBy: string | null;
+
+  @ManyToOne(() => Profile, { nullable: true })
+  @JoinColumn({ name: 'finalized_by' })
+  signer: Profile | null;
+
   @Column({ type: 'timestamptz', name: 'delivered_at', nullable: true })
   deliveredAt: Date | null;
 
   @Column({ type: 'text', nullable: true })
   remarks: string | null;
+
+  /** The panels (names, units, reference ranges) exactly as they were when the report was signed. Null until signed. */
+  @Column({ type: 'jsonb', name: 'signed_panels', nullable: true })
+  signedPanels: PrintedPanel[] | null;
 
   @Column({ type: 'varchar', length: 64, name: 'share_token', unique: true })
   shareToken: string;
@@ -92,9 +112,45 @@ export class Report extends BaseDomainEntity {
   @OneToMany(() => ReportPanel, (rp) => rp.report, { cascade: true, eager: true })
   reportPanels: ReportPanel[];
 
-  @OneToMany(() => ReportValue, (rv) => rv.report, { eager: true })
+  @OneToMany(() => ReportValue, (rv) => rv.report, { cascade: ['update'], eager: true })
   values: ReportValue[];
 
   @OneToMany(() => ReportAmendment, (amendment) => amendment.report)
   amendments: ReportAmendment[];
+
+  /** The panels to show and print: as signed, or the lab's current ones while the report is a draft. */
+  printedPanels(): PrintedPanel[] {
+    return this.signedPanels ?? (this.reportPanels ?? []).filter(({ panel }) => panel).map(({ panel }) => toPrintedPanel(panel));
+  }
+
+  /** The parameter a result belongs to. Results for anything not on this report are refused. */
+  parameterOf(parameterId: string): PrintedParameter {
+    const parameter = this.printedPanels()
+      .flatMap((panel) => panel.sections)
+      .flatMap((section) => section.parameters)
+      .find(({ id }) => id === parameterId);
+    if (!parameter) {
+      throw new DomainValidationException('A result was sent for a test that is not on this report');
+    }
+    return parameter;
+  }
+
+  /** Lets the patient's link work for the full period again, counted from `now`. The link itself stays the same. */
+  renewShareLink(now: Date): Date {
+    if (this.status !== ReportStatusEnum.FINALIZED) {
+      throw new ReportNotSignedYetException();
+    }
+    this.shareExpiresAt = new Date(now.getTime() + SHARE_LINK_LIFETIME_MS);
+    return this.shareExpiresAt;
+  }
+
+  /** Guards every public (share link) endpoint: only a signed report with a live link may be read by a patient. */
+  ensureReadableByPatient(now: Date): void {
+    if (this.shareExpiresAt && this.shareExpiresAt < now) {
+      throw new ReportShareLinkExpiredException();
+    }
+    if (this.status !== ReportStatusEnum.FINALIZED) {
+      throw new ReportNotSignedYetException();
+    }
+  }
 }

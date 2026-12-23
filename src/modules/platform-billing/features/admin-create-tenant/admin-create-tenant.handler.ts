@@ -1,41 +1,49 @@
+import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
+import { ILabRepository, LAB_REPOSITORY_TOKEN } from 'src/modules/labs/domain/lab/interfaces/lab.repository.interface';
+import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
 import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
-import { randomBytes } from 'crypto';
-import {
-  ILabRepository,
-  LAB_REPOSITORY_TOKEN,
-} from 'src/modules/labs/domain/lab/interfaces/lab.repository.interface';
+  IProfileRepository,
+  PROFILE_REPOSITORY_TOKEN,
+} from 'src/modules/labs/domain/profile/interfaces/profile.repository.interface';
+import { StaffAccountService } from 'src/modules/labs/infrastructure/auth/staff-account.service';
+import { EntityConflictException } from 'src/modules/shared/domain/exceptions/entity-conflict.exception';
+import { ExternalServiceUnavailableException } from 'src/modules/shared/domain/exceptions/external-service-unavailable.exception';
+import { SupabaseService } from 'src/modules/shared/infrastructure/supabase/supabase.service';
+import { SubscriptionStatusEnum } from '../../domain/enums/platform-billing.enums';
+import { DuplicateUtrException, PlanNotFoundException } from '../../domain/exceptions/platform-billing.exceptions';
+import { IPaymentRepository, PAYMENT_REPOSITORY_TOKEN } from '../../domain/payment/interfaces/payment-repository.interface';
+import { IPlanRepository, PLAN_REPOSITORY_TOKEN } from '../../domain/plan/interfaces/plan-repository.interface';
 import {
   ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY_TOKEN,
 } from '../../domain/subscription/interfaces/subscription-repository.interface';
-import {
-  IPlanRepository,
-  PLAN_REPOSITORY_TOKEN,
-} from '../../domain/plan/interfaces/plan-repository.interface';
-import { SupabaseService } from 'src/modules/shared/infrastructure/supabase/supabase.service';
-import { AdminManualActivationHandler } from '../admin-manual-activation/admin-manual-activation.handler';
 import { AdminManualActivationCommand } from '../admin-manual-activation/admin-manual-activation.command';
+import { AdminManualActivationHandler } from '../admin-manual-activation/admin-manual-activation.handler';
 import { AdminCreateTenantCommand } from './admin-create-tenant.command';
 import { AdminOnboardPaymentStatusEnum } from './admin-create-tenant.dto';
-import { SubscriptionStatusEnum } from '../../domain/enums/platform-billing.enums';
-import { PlanNotFoundException } from '../../domain/exceptions/platform-billing.exceptions';
+
+const TRIAL_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface AdminCreateTenantResult {
   success: boolean;
   labId: string;
   labName: string;
   ownerEmail: string;
-  tempPassword?: string;
+  /** Single-use link with which the owner chooses their own password. No password is ever sent or shown. */
+  inviteLink: string;
   planSlug: string;
   status: string;
   invoiceNumber?: string;
 }
 
+interface OwnerAccount {
+  userId: string;
+  inviteLink: string;
+  isNew: boolean;
+}
+
+/** Sets up a lab for its owner: their account, the lab, and a trial or a plan already paid by bank transfer. */
 @Injectable()
 export class AdminCreateTenantHandler {
   private readonly logger = new Logger(AdminCreateTenantHandler.name);
@@ -43,121 +51,117 @@ export class AdminCreateTenantHandler {
   constructor(
     @Inject(LAB_REPOSITORY_TOKEN)
     private readonly labRepository: ILabRepository,
+    @Inject(PROFILE_REPOSITORY_TOKEN)
+    private readonly profileRepository: IProfileRepository,
     @Inject(SUBSCRIPTION_REPOSITORY_TOKEN)
     private readonly subscriptionRepo: ISubscriptionRepository,
     @Inject(PLAN_REPOSITORY_TOKEN)
     private readonly planRepo: IPlanRepository,
+    @Inject(PAYMENT_REPOSITORY_TOKEN)
+    private readonly paymentRepo: IPaymentRepository,
     private readonly supabaseService: SupabaseService,
+    private readonly staffAccounts: StaffAccountService,
     private readonly manualActivationHandler: AdminManualActivationHandler,
   ) {}
 
   async execute(command: AdminCreateTenantCommand): Promise<AdminCreateTenantResult> {
     const { dto, adminEmail } = command;
-    const cleanEmail = dto.ownerEmail.trim().toLowerCase();
-    const generatedPassword = dto.ownerPassword?.trim() || `Pathiq@${randomBytes(3).toString('hex').toUpperCase()}`;
+    const ownerEmail = dto.ownerEmail.trim().toLowerCase();
+    const isPaid = dto.paymentStatus === AdminOnboardPaymentStatusEnum.PAID;
+    const utrNumber = dto.utrNumber?.trim() ?? '';
 
-    // 1. Resolve or create user in Supabase Auth
-    const supabaseClient = this.supabaseService.getClient();
-    let userId: string;
-
-    const { data: existingUsers } = await supabaseClient.auth.admin.listUsers({ perPage: 1000 });
-    const existing = existingUsers?.users?.find((u) => u.email?.toLowerCase() === cleanEmail);
-
-    if (existing) {
-      userId = existing.id;
-      this.logger.log(`Using existing Supabase Auth user ${userId} for ${cleanEmail}`);
-    } else {
-      const { data: newUser, error: createError } = await supabaseClient.auth.admin.createUser({
-        email: cleanEmail,
-        password: generatedPassword,
-        email_confirm: true,
-      });
-
-      if (createError || !newUser.user) {
-        this.logger.error(`Failed to provision Supabase user for ${cleanEmail}: ${createError?.message}`);
-        throw new BadRequestException(`Failed to create owner account: ${createError?.message || 'Unknown error'}`);
-      }
-
-      userId = newUser.user.id;
-      this.logger.log(`Created new Supabase Auth user ${userId} for ${cleanEmail}`);
-    }
-
-    // 2. Create Lab and Owner Profile
-    const lab = await this.labRepository.createLabWithOwner(
-      {
-        name: dto.labName.trim(),
-        address: dto.city.trim(),
-        phoneNumbers: [dto.phoneNumber.trim()],
-        accentColor: '#0f766e',
-        tagline: 'Precision Diagnostics & Pathology',
-        footerNote: 'NOT VALID FOR MEDICO LEGAL PURPOSE',
-      },
-      {
-        id: userId,
-        fullName: dto.ownerFullName.trim(),
-      },
-    );
-
-    // 3. Resolve Platform Plan
+    // Everything that can be refused is checked first, so a refusal never leaves a half-made lab behind.
     const plan = await this.planRepo.findBySlug(dto.planSlug);
-    if (!plan) {
-      throw new PlanNotFoundException(dto.planSlug);
+    if (!plan) throw new PlanNotFoundException(dto.planSlug);
+    if (isPaid && !utrNumber) {
+      throw new BadRequestException('The bank reference (UTR) is required when the lab has already paid');
     }
+    if (isPaid && (await this.paymentRepo.findByPaymentId(utrNumber))) throw new DuplicateUtrException(utrNumber);
+
+    const owner = await this.findOrInviteOwner(ownerEmail);
+    const lab = await this.createLab(command, owner);
 
     let invoiceNumber: string | undefined;
-    let finalStatus = SubscriptionStatusEnum.TRIALING;
-
-    // 4. Handle Subscription & Payment
-    if (dto.paymentStatus === AdminOnboardPaymentStatusEnum.PAID) {
-      if (!dto.utrNumber?.trim()) {
-        throw new BadRequestException('UTR reference is required when marking tenant as PAID');
-      }
-
-      const activationResult = await this.manualActivationHandler.execute(
+    if (isPaid) {
+      const activation = await this.manualActivationHandler.execute(
         new AdminManualActivationCommand(
           {
             labId: lab.id,
             planSlug: dto.planSlug,
             billingCycle: dto.billingCycle,
-            utrNumber: dto.utrNumber.trim(),
-            notes: dto.notes || `Onboarded directly by ${adminEmail}`,
+            utrNumber,
+            notes: dto.notes || `Set up by ${adminEmail}`,
           },
           adminEmail,
         ),
       );
-
-      invoiceNumber = activationResult.invoiceNumber;
-      finalStatus = SubscriptionStatusEnum.ACTIVE;
+      invoiceNumber = activation.invoiceNumber;
     } else {
-      // 14-day Free Trial
       const now = new Date();
-      const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-
-      const trialSub = this.subscriptionRepo.create({
-        labId: lab.id,
-        planId: plan.id,
-        status: SubscriptionStatusEnum.TRIALING,
-        billingCycle: dto.billingCycle,
-        trialStart: now,
-        trialEnd,
-        currentPeriodStart: now,
-        currentPeriodEnd: trialEnd,
-        gracePeriodEnd: null,
-      });
-      await this.subscriptionRepo.save(trialSub);
+      const trialEnd = new Date(now.getTime() + TRIAL_DAYS * DAY_MS);
+      await this.subscriptionRepo.save(
+        this.subscriptionRepo.create({
+          labId: lab.id,
+          planId: plan.id,
+          status: SubscriptionStatusEnum.TRIALING,
+          billingCycle: dto.billingCycle,
+          trialStart: now,
+          trialEnd,
+          currentPeriodStart: now,
+          currentPeriodEnd: trialEnd,
+          gracePeriodEnd: null,
+        }),
+      );
     }
 
-    this.logger.log(`[Admin Onboard] Lab: ${lab.name} (${lab.id}) | Owner: ${cleanEmail} | Status: ${finalStatus}`);
+    const status = isPaid ? SubscriptionStatusEnum.ACTIVE : SubscriptionStatusEnum.TRIALING;
+    this.logger.log(`[Admin Onboard] Lab: ${lab.id} | Status: ${status} | Admin: ${adminEmail}`);
 
     return {
       success: true,
       labId: lab.id,
       labName: lab.name,
-      ownerEmail: cleanEmail,
-      tempPassword: generatedPassword,
+      ownerEmail,
+      inviteLink: owner.inviteLink,
       planSlug: plan.slug,
-      status: finalStatus,
+      status,
       invoiceNumber,
     };
+  }
+
+  /** Someone who signed up but never finished setup keeps their account. A person belongs to one lab only. */
+  private async findOrInviteOwner(email: string): Promise<OwnerAccount> {
+    const { data, error } = await this.supabaseService.getClient().auth.admin.listUsers({ perPage: 1000 });
+    if (error) throw new ExternalServiceUnavailableException('Account service');
+
+    const existing = data.users.find((user) => user.email?.toLowerCase() === email);
+    if (existing) {
+      if (await this.profileRepository.findById(existing.id)) {
+        throw new EntityConflictException('This email already belongs to a lab. Use a different email for the owner.');
+      }
+      return { userId: existing.id, inviteLink: await this.staffAccounts.createSignInLink(existing.id), isNew: false };
+    }
+
+    const { userId, inviteLink } = await this.staffAccounts.createInvitedAccount(email);
+    return { userId, inviteLink, isNew: true };
+  }
+
+  private async createLab({ dto }: AdminCreateTenantCommand, owner: OwnerAccount) {
+    try {
+      return await this.labRepository.createLabWithOwner(
+        {
+          name: dto.labName.trim(),
+          address: dto.city.trim(),
+          phoneNumbers: [dto.phoneNumber.trim()],
+          accentColor: '#0f766e',
+          tagline: null,
+          footerNote: 'NOT VALID FOR MEDICO LEGAL PURPOSE',
+        },
+        { id: owner.userId, fullName: dto.ownerFullName.trim(), role: RoleEnum.OWNER },
+      );
+    } catch (error) {
+      if (owner.isNew) await this.staffAccounts.deleteAccount(owner.userId);
+      throw error;
+    }
   }
 }

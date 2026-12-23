@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Patient } from 'src/modules/reports/domain/patient/patient.entity';
 import { IPatientRepository } from 'src/modules/reports/domain/patient/interfaces/patient.repository.interface';
+import { labDate } from 'src/modules/shared/domain/lab-day';
 
 @Injectable()
 export class PatientRepository implements IPatientRepository {
@@ -42,11 +43,7 @@ export class PatientRepository implements IPatientRepository {
   }
 
   async generateNextPatientNumber(labId: string): Promise<string> {
-    const today = new Date();
-    const yyyy = today.getFullYear();
-    const mm = String(today.getMonth() + 1).padStart(2, '0');
-    const dd = String(today.getDate()).padStart(2, '0');
-    const datePrefix = `P-${yyyy}${mm}${dd}`;
+    const datePrefix = `P-${labDate(new Date()).replaceAll('-', '')}`;
 
     const count = await this.patientRepo
       .createQueryBuilder('patient')

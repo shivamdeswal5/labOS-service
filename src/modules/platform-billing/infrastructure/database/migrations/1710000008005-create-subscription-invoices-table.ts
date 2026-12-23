@@ -16,7 +16,7 @@ export class CreateSubscriptionInvoicesTable1710000008005 implements MigrationIn
         "customer_gstin" varchar(20),
         "billing_period_start" TIMESTAMP WITH TIME ZONE NOT NULL,
         "billing_period_end" TIMESTAMP WITH TIME ZONE NOT NULL,
-        "pdf_url" text,
+        "pdf_path" text,
         "status" varchar(30) NOT NULL DEFAULT 'PAID',
         "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),

@@ -28,33 +28,19 @@ export class InvoiceRepository implements IInvoiceRepository {
     ];
     if (patientIds.length === 0) return invoices;
 
-    try {
-      const patients = await this.dataSource
-        .getRepository(Patient)
-        .findBy({ id: In(patientIds) });
-      const patientMap = new Map(patients.map((p) => [p.id, p]));
+    // Deleted patients are included: their old invoices must still show who was billed.
+    const patients = await this.dataSource.getRepository(Patient).find({ where: { id: In(patientIds) }, withDeleted: true });
+    const patientMap = new Map(patients.map((patient) => [patient.id, patient]));
 
-      for (const inv of invoices) {
-        const patient = patientMap.get(inv.patientId);
-        (inv as any).patient = patient || null;
-        (inv as any).patientName = patient?.name || 'Unknown Patient';
-        (inv as any).patientMrn = patient?.patientNumber || 'PT-XXXX';
-        (inv as any).patientPhone = patient?.phone || '';
-        (inv as any).testsBilled =
-          inv.items && inv.items.length > 0
-            ? inv.items.map((it) => it.description).join(', ')
-            : 'Diagnostic Investigation Panel';
-      }
-    } catch {
-      // In case patient lookup fails, fallback gracefully without crashing
-      for (const inv of invoices) {
-        (inv as any).patientName = (inv as any).patientName || 'Patient';
-        (inv as any).patientMrn = (inv as any).patientMrn || 'PT-XXXX';
-        (inv as any).testsBilled =
-          inv.items && inv.items.length > 0
-            ? inv.items.map((it) => it.description).join(', ')
-            : 'Diagnostic Investigation Panel';
-      }
+    for (const invoice of invoices) {
+      const patient = patientMap.get(invoice.patientId) ?? null;
+      Object.assign(invoice, {
+        patient,
+        patientName: patient?.name ?? null,
+        patientMrn: patient?.patientNumber ?? null,
+        patientPhone: patient?.phone ?? null,
+        testsBilled: (invoice.items ?? []).map((item) => item.description).join(', '),
+      });
     }
 
     return invoices;

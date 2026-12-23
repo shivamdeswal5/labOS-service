@@ -16,8 +16,6 @@ export interface EnqueueJobOptions {
 }
 
 export const QUEUE_NAMES = {
-  REPORT_FINALIZED_PDF: 'report-finalized-pdf',
-  SEND_NOTIFICATION: 'send-notification',
   GENERATE_SUBSCRIPTION_INVOICE_PDF: 'generate-subscription-invoice-pdf',
 } as const;
 
@@ -32,40 +30,42 @@ export class PgBossService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit(): Promise<void> {
     const host = this.configService.get<string>('DATABASE_HOST', 'localhost');
     const port = Number(this.configService.get<number>('DATABASE_PORT', 5432));
-    const user = this.configService.get<string>('DATABASE_USERNAME', 'postgres');
+    const user = this.configService.get<string>(
+      'DATABASE_USERNAME',
+      'postgres',
+    );
     const password = this.configService.get<string>(
       'DATABASE_PASSWORD',
       'postgres',
     );
-    const database = this.configService.get<string>('DATABASE_NAME', 'postgres');
+    const database = this.configService.get<string>(
+      'DATABASE_NAME',
+      'postgres',
+    );
     const isSslRequired =
       this.configService.get<string>('NODE_ENV') === 'production' ||
       this.configService.get<string>('DATABASE_SSL') === 'true' ||
       this.configService.get<string>('DATABASE_HOST', '').includes('supabase');
 
-    try {
-      this.boss = new PgBoss({
-        host,
-        port,
-        user,
-        password,
-        database,
-        ssl: isSslRequired ? { rejectUnauthorized: false } : false,
-        max: 5,
-      });
+    // No "degraded/noop mode": if the queue cannot start, the app must not start either.
+    // Silently dropping jobs (e.g. customer GST invoices) is worse than a visible boot failure.
+    this.boss = new PgBoss({
+      host,
+      port,
+      user,
+      password,
+      database,
+      ssl: isSslRequired ? { rejectUnauthorized: false } : false,
+      max: 5,
+    });
 
-      this.boss.on('error', (error) => {
-        this.logger.warn(`pg-boss queue warning/error: ${error.message}`);
-      });
+    this.boss.on('error', (error) => {
+      this.logger.error(`pg-boss queue error: ${error.message}`);
+    });
 
-      await this.boss.start();
-      this.started = true;
-      this.logger.log('pg-boss background job queue initialized and started.');
-    } catch (error: any) {
-      this.logger.warn(
-        `Failed to connect pg-boss to Postgres: ${error.message}. Background worker operating in degraded/noop mode.`,
-      );
-    }
+    await this.boss.start();
+    this.started = true;
+    this.logger.log('pg-boss background job queue initialized and started.');
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -79,71 +79,50 @@ export class PgBossService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  isReady(): boolean {
-    return this.started && this.boss !== null;
+  private requireBoss(): PgBoss {
+    if (!this.boss || !this.started) {
+      throw new Error('pg-boss queue is not started');
+    }
+    return this.boss;
   }
 
+  /** Enqueue a job. Throws if it cannot be enqueued, so callers never log a job that was dropped. */
   async sendJob<T extends object>(
     name: string,
     data: T,
     options?: EnqueueJobOptions,
-  ): Promise<string | null> {
-    if (!this.boss || !this.started) {
-      this.logger.warn(
-        `pg-boss not started. Skipping background job [${name}] delivery.`,
-      );
-      return null;
+  ): Promise<string> {
+    const jobId = await this.requireBoss().send(name, data, options);
+    if (!jobId) {
+      throw new Error(`pg-boss did not accept job [${name}]`);
     }
-
-    try {
-      const jobId = await this.boss.send(name, data, options as any);
-      return jobId;
-    } catch (error: any) {
-      this.logger.error(
-        `Failed to enqueue job [${name}]: ${error.message}`,
-        error.stack,
-      );
-      return null;
-    }
+    return jobId;
   }
 
   async registerWorker<T extends object>(
     name: string,
     handler: (job: { id: string; name: string; data: T }) => Promise<void>,
   ): Promise<void> {
-    if (!this.boss || !this.started) {
-      this.logger.warn(
-        `pg-boss not active. Worker registration for [${name}] deferred/skipped.`,
-      );
-      return;
-    }
-
-    try {
-      await this.boss.createQueue(name).catch(() => {});
-      await this.boss.work(name, async (jobs: any) => {
-        const jobList = Array.isArray(jobs) ? jobs : [jobs];
-        for (const job of jobList) {
-          try {
-            await handler({
-              id: job.id,
-              name: job.name,
-              data: job.data,
-            });
-          } catch (err: any) {
-            this.logger.error(
-              `Error processing job [${job.id}] in queue [${name}]: ${err.message}`,
-              err.stack,
-            );
-            throw err;
-          }
+    const boss = this.requireBoss();
+    await boss.createQueue(name);
+    await boss.work(name, async (jobs: any) => {
+      const jobList = Array.isArray(jobs) ? jobs : [jobs];
+      for (const job of jobList) {
+        try {
+          await handler({
+            id: job.id,
+            name: job.name,
+            data: job.data,
+          });
+        } catch (err: any) {
+          this.logger.error(
+            `Error processing job [${job.id}] in queue [${name}]: ${err.message}`,
+            err.stack,
+          );
+          throw err;
         }
-      });
-      this.logger.log(`Worker registered successfully for queue [${name}].`);
-    } catch (error: any) {
-      this.logger.error(
-        `Failed to register worker for [${name}]: ${error.message}`,
-        error.stack,
-      );
-    }
+      }
+    });
+    this.logger.log(`Worker registered successfully for queue [${name}].`);
   }
 }

@@ -1,4 +1,5 @@
-import { Entity, Column, Index } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { Report } from 'src/modules/reports/domain/report/report.entity';
 import { BaseDomainEntity } from 'src/modules/shared/domain/base.entity';
 import { createEnumTransformer } from 'src/modules/shared/infrastructure/database/transformers/enum.transformer';
 import {
@@ -16,6 +17,10 @@ export class OutsourcedTest extends BaseDomainEntity {
 
   @Column({ type: 'uuid', name: 'report_id' })
   reportId: string;
+
+  @ManyToOne(() => Report, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'report_id' })
+  report: Report;
 
   @Column({ type: 'text', name: 'test_name' })
   testName: string;
@@ -47,6 +52,20 @@ export class OutsourcedTest extends BaseDomainEntity {
   @Column({ type: 'timestamptz', name: 'received_at', nullable: true })
   receivedAt: Date | null;
 
+  /** Internal. Never printed or sent to the patient. */
   @Column({ type: 'text', nullable: true })
   notes: string | null;
+
+  /** The referral laboratory's findings, printed on the patient's report. */
+  @Column({ type: 'text', name: 'result_summary', nullable: true })
+  resultSummary: string | null;
+
+  @Column({ type: 'varchar', length: 100, name: 'courier_name', nullable: true })
+  courierName: string | null;
+
+  @Column({ type: 'varchar', length: 100, name: 'courier_tracking_number', nullable: true })
+  courierTrackingNumber: string | null;
+
+  @Column({ type: 'varchar', length: 100, name: 'reference_lab_report_id', nullable: true })
+  referenceLabReportId: string | null;
 }

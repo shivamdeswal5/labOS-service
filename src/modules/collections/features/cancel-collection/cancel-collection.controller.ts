@@ -4,9 +4,10 @@ import {
   Post,
   Param,
   Body,
-  UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
+import { FRONT_DESK_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -19,6 +20,7 @@ import { CancelCollectionDto } from './cancel-collection.dto';
 export class CancelCollectionController {
   constructor(private readonly handler: CancelCollectionHandler) { }
 
+  @Roles(...FRONT_DESK_STAFF)
   @Post(':id/cancel')
   @Patch(':id/cancel')
   async cancel(

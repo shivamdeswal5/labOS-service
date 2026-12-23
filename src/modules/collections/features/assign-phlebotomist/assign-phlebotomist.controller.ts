@@ -3,9 +3,10 @@ import {
   Patch,
   Param,
   Body,
-  UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
+import { FRONT_DESK_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -18,6 +19,7 @@ import { AssignPhlebotomistDto } from './assign-phlebotomist.dto';
 export class AssignPhlebotomistController {
   constructor(private readonly handler: AssignPhlebotomistHandler) { }
 
+  @Roles(...FRONT_DESK_STAFF)
   @Patch(':id/assign')
   async assign(
     @CurrentUser() user: AuthenticatedUser,

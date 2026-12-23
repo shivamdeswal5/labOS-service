@@ -3,9 +3,10 @@ import {
   Patch,
   Param,
   Body,
-  UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
+import { HOME_COLLECTION_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -18,6 +19,7 @@ import { UpdateCollectionStatusDto } from './update-collection-status.dto';
 export class UpdateCollectionStatusController {
   constructor(private readonly handler: UpdateCollectionStatusHandler) { }
 
+  @Roles(...HOME_COLLECTION_STAFF)
   @Patch(':id/status')
   async updateStatus(
     @CurrentUser() user: AuthenticatedUser,

@@ -1,7 +1,7 @@
 import { Controller, Delete, Param } from '@nestjs/common';
+import { LAB_OWNER } from 'src/modules/labs/domain/profile/staff-access';
 import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import { CurrentUser, type AuthenticatedUser } from 'src/modules/shared/decorators/current-user.decorator';
-import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
 import { DeletePanelCommand } from './delete-panel.command';
 import { DeletePanelHandler } from './delete-panel.handler';
 
@@ -9,8 +9,8 @@ import { DeletePanelHandler } from './delete-panel.handler';
 export class DeletePanelController {
   constructor(private readonly handler: DeletePanelHandler) {}
 
+  @Roles(...LAB_OWNER)
   @Delete(':id')
-  @Roles(RoleEnum.OWNER)
   async execute(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,

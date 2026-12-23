@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
+import { buildPublicReportUrl } from 'src/modules/reports/domain/report/public-report-url';
+import { getRequiredConfig } from 'src/modules/shared/config/required-config';
 import { ReportFinalizedEvent } from 'src/modules/reports/events/report-finalized.event';
 import {
   IPatientRepository,
@@ -46,6 +48,9 @@ export class ReportFinalizedNotificationListener {
 
   @OnEvent('report.finalized')
   async handleReportFinalized(event: ReportFinalizedEvent): Promise<void> {
+    if (!this.notificationProvider.isConfigured()) {
+      return;
+    }
     try {
       const patient = await this.patientRepo.findById(
         event.patientId,
@@ -64,12 +69,13 @@ export class ReportFinalizedNotificationListener {
         event.labId,
       );
 
-      const publicBaseUrl = this.configService.get<string>(
-        'APP_PUBLIC_URL',
-        'https://labos.app',
+      if (!report) {
+        throw new Error(`Report ${event.reportId} not found while sending its ready notification`);
+      }
+      const reportUrl = buildPublicReportUrl(
+        getRequiredConfig(this.configService, 'APP_PUBLIC_URL'),
+        report.shareToken,
       );
-      const shareToken = report?.shareToken || '';
-      const reportUrl = `${publicBaseUrl}/api/v1/public/reports/${shareToken}`;
 
       const messageContent = this.templateService.render(
         NotificationTypeEnum.REPORT_READY,
@@ -105,7 +111,7 @@ export class ReportFinalizedNotificationListener {
       log.payload = {
         reportId: event.reportId,
         reportNumber: event.reportNumber,
-        shareToken,
+        shareToken: report.shareToken,
         reportUrl,
       };
       log.provider = dispatchResult.provider;

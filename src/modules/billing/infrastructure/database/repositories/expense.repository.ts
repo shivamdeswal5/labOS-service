@@ -97,6 +97,7 @@ export class ExpenseRepository implements IExpenseRepository {
           .select([
             'COALESCE(SUM(inv.total_amount), 0) AS "totalRevenue"',
             'COALESCE(SUM(inv.paid_amount), 0) AS "totalPaid"',
+            'COUNT(*) AS "invoicesCount"',
           ])
           .getRawOne(),
         invoiceQuery
@@ -110,7 +111,7 @@ export class ExpenseRepository implements IExpenseRepository {
           .getRawMany(),
         expenseQuery
           .clone()
-          .select(['COALESCE(SUM(exp.amount), 0) AS "totalExpenses"'])
+          .select(['COALESCE(SUM(exp.amount), 0) AS "totalExpenses"', 'COUNT(*) AS "expensesCount"'])
           .getRawOne(),
         expenseQuery
           .clone()
@@ -150,6 +151,8 @@ export class ExpenseRepository implements IExpenseRepository {
       totalExpenses,
       expensesByCategory,
       netCashFlow,
+      invoicesCount: Number(invoiceTotals?.invoicesCount ?? 0),
+      expensesCount: Number(expenseTotals?.expensesCount ?? 0),
     };
   }
 

@@ -17,6 +17,8 @@ export interface IFinancialSummary {
   totalExpenses: number;
   expensesByCategory: Record<string, number>;
   netCashFlow: number;
+  invoicesCount: number;
+  expensesCount: number;
 }
 
 export interface IExpenseRepository {

@@ -2,9 +2,10 @@ import {
   Controller,
   Get,
   Param,
-  UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
+import { CLINICAL_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -16,6 +17,7 @@ import { GetNotificationQuery } from './get-notification.query';
 export class GetNotificationController {
   constructor(private readonly handler: GetNotificationHandler) { }
 
+  @Roles(...CLINICAL_STAFF)
   @Get(':id')
   async get(
     @CurrentUser() user: AuthenticatedUser,

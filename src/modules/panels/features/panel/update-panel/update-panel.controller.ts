@@ -1,7 +1,7 @@
 import { Controller, Put, Param, Body } from '@nestjs/common';
+import { TEST_CATALOG_EDITORS } from 'src/modules/labs/domain/profile/staff-access';
 import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import { CurrentUser, type AuthenticatedUser } from 'src/modules/shared/decorators/current-user.decorator';
-import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
 import { UpdatePanelDto } from './update-panel.dto';
 import { UpdatePanelCommand } from './update-panel.command';
 import { UpdatePanelHandler } from './update-panel.handler';
@@ -11,8 +11,8 @@ import { TestPanel } from 'src/modules/panels/domain/panel/test-panel.entity';
 export class UpdatePanelController {
   constructor(private readonly handler: UpdatePanelHandler) {}
 
+  @Roles(...TEST_CATALOG_EDITORS)
   @Put(':id')
-  @Roles(RoleEnum.OWNER, RoleEnum.PATHOLOGIST)
   async execute(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,

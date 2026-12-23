@@ -17,6 +17,8 @@ export interface SendNotificationResult {
 
 export interface INotificationProvider {
   readonly name: string;
+  /** False when automatic sending is not set up: nothing can be sent, and callers must not report it as sent. */
+  isConfigured(): boolean;
   send(payload: SendNotificationPayload): Promise<SendNotificationResult>;
 }
 

@@ -18,6 +18,9 @@ RUN npm run build && npm prune --production
 FROM base AS production
 WORKDIR /app
 ENV PORT=8080
+# Required: several safety checks (error detail, payment simulator, webhook secret) fail closed
+# only when NODE_ENV is set. Never ship this image without it.
+ENV NODE_ENV=production
 COPY --chown=node:node --from=build /app/node_modules ./node_modules
 COPY --chown=node:node --from=build /app/dist ./dist
 COPY --chown=node:node . .

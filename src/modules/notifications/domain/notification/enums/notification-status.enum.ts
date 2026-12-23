@@ -4,6 +4,8 @@ export enum NotificationStatusEnum {
   DELIVERED = 'DELIVERED',
   FAILED = 'FAILED',
   READ = 'READ',
+  /** Staff opened WhatsApp with the message ready. Whether they pressed send is unknown. */
+  OPENED_IN_WHATSAPP = 'OPENED_IN_WHATSAPP',
 }
 
 export const NotificationStatusEnumMapper: Record<NotificationStatusEnum, number> = {
@@ -12,4 +14,5 @@ export const NotificationStatusEnumMapper: Record<NotificationStatusEnum, number
   [NotificationStatusEnum.DELIVERED]: 2,
   [NotificationStatusEnum.FAILED]: 3,
   [NotificationStatusEnum.READ]: 4,
+  [NotificationStatusEnum.OPENED_IN_WHATSAPP]: 5,
 };

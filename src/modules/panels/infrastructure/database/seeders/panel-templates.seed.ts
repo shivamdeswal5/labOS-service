@@ -6,6 +6,9 @@ export const defaultTemplates = [
   {
     name: 'Complete Blood Count (CBC) with ESR',
     category: 'Hematology',
+    code: 'HEM-01',
+    specimenType: '2.0 mL EDTA whole blood (purple top)',
+    tatMinutes: 45,
     description: 'Complete hemogram with automated 5-part differential, red cell indices & Westergren ESR',
     defaultPrice: 350.0,
     templateData: {
@@ -192,6 +195,9 @@ export const defaultTemplates = [
   {
     name: 'Erythrocyte Sedimentation Rate (ESR)',
     category: 'Hematology',
+    code: 'HEM-02',
+    specimenType: '1.6 mL sodium citrate blood (black top)',
+    tatMinutes: 60,
     description: 'Non-specific marker for systemic inflammation and tissue infection',
     defaultPrice: 80.0,
     templateData: {
@@ -221,6 +227,9 @@ export const defaultTemplates = [
   {
     name: 'Blood Grouping & Rh Factor',
     category: 'Hematology',
+    code: 'HEM-03',
+    specimenType: '2.0 mL EDTA whole blood (purple top)',
+    tatMinutes: 30,
     description: 'Determination of ABO blood group and Rh(D) factor for transfusion safety',
     defaultPrice: 100.0,
     templateData: {
@@ -252,6 +261,9 @@ export const defaultTemplates = [
   {
     name: 'Prothrombin Time & INR (PT / INR)',
     category: 'Hematology',
+    code: 'HEM-04',
+    specimenType: '2.7 mL sodium citrate plasma (blue top)',
+    tatMinutes: 60,
     description: 'Extrinsic coagulation cascade monitoring for oral anticoagulant therapy',
     defaultPrice: 300.0,
     templateData: {
@@ -297,6 +309,9 @@ export const defaultTemplates = [
   {
     name: 'Liver Function Test (LFT)',
     category: 'Biochemistry',
+    code: 'BIO-01',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 60,
     description: 'Comprehensive hepatic enzymes, bilirubin fractions, total protein and albumin ratio',
     defaultPrice: 650.0,
     templateData: {
@@ -400,6 +415,9 @@ export const defaultTemplates = [
   {
     name: 'Kidney Function Test (KFT / RFT with Electrolytes)',
     category: 'Biochemistry',
+    code: 'BIO-02',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 60,
     description: 'Renal clearance markers including Blood Urea, Serum Creatinine, Uric Acid & Electrolytes',
     defaultPrice: 650.0,
     templateData: {
@@ -488,6 +506,9 @@ export const defaultTemplates = [
   {
     name: 'Comprehensive Lipid Profile',
     category: 'Biochemistry',
+    code: 'BIO-03',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 60,
     description: 'Cardiovascular lipid risk assessment: Cholesterol, Triglycerides, HDL, LDL, VLDL',
     defaultPrice: 550.0,
     templateData: {
@@ -553,6 +574,9 @@ export const defaultTemplates = [
   {
     name: 'Blood Glucose (Fasting & Post-Prandial)',
     category: 'Biochemistry',
+    code: 'BIO-04',
+    specimenType: '2.0 mL sodium fluoride plasma (grey top), one tube each for fasting and post-meal',
+    tatMinutes: 30,
     description: 'Diagnostic diabetic screen measuring fasting and 2-hour post-meal plasma glucose',
     defaultPrice: 120.0,
     templateData: {
@@ -599,6 +623,9 @@ export const defaultTemplates = [
   {
     name: 'Glycated Hemoglobin (HbA1c)',
     category: 'Biochemistry',
+    code: 'BIO-05',
+    specimenType: '2.0 mL EDTA whole blood (purple top)',
+    tatMinutes: 45,
     description: '3-month average glycemic control index via HPLC method (NGSP certified)',
     defaultPrice: 450.0,
     templateData: {
@@ -638,6 +665,9 @@ export const defaultTemplates = [
   {
     name: 'Serum Calcium & Phosphorus',
     category: 'Biochemistry',
+    code: 'BIO-06',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 45,
     description: 'Mineral bone metabolism screen for hypocalcemia, tetany and renal osteodystrophy',
     defaultPrice: 250.0,
     templateData: {
@@ -671,6 +701,9 @@ export const defaultTemplates = [
   {
     name: 'Serum Amylase & Lipase',
     category: 'Biochemistry',
+    code: 'BIO-07',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 60,
     description: 'Pancreatic enzyme markers for acute pancreatitis and abdominal pain evaluation',
     defaultPrice: 700.0,
     templateData: {
@@ -705,6 +738,9 @@ export const defaultTemplates = [
   {
     name: 'Urine Routine & Microscopic Examination',
     category: 'Clinical Pathology',
+    code: 'CPATH-01',
+    specimenType: 'Fresh midstream urine, clean container',
+    tatMinutes: 30,
     description: 'Complete physical, chemical strip and microscopic sediment examination of urine',
     defaultPrice: 150.0,
     templateData: {
@@ -835,6 +871,9 @@ export const defaultTemplates = [
   {
     name: 'Stool Routine & Occult Blood',
     category: 'Clinical Pathology',
+    code: 'CPATH-02',
+    specimenType: 'Fresh stool, clean leak-proof container',
+    tatMinutes: 45,
     description: 'Macroscopic and microscopic stool analysis for intestinal parasites and occult bleed',
     defaultPrice: 150.0,
     templateData: {
@@ -886,6 +925,9 @@ export const defaultTemplates = [
   {
     name: 'Semen Analysis & Morphology',
     category: 'Clinical Pathology',
+    code: 'CPATH-03',
+    specimenType: 'Fresh semen, sterile wide-mouth container',
+    tatMinutes: 120,
     description: 'Comprehensive seminal fluid evaluation (WHO 6th Edition criteria)',
     defaultPrice: 400.0,
     templateData: {
@@ -965,6 +1007,9 @@ export const defaultTemplates = [
   {
     name: 'Widal Slide Agglutination (Enteric Fever)',
     category: 'Serology',
+    code: 'SER-01',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 45,
     description: 'Slide and tube agglutination antibody titre test for Salmonella enterica serovars',
     defaultPrice: 180.0,
     templateData: {
@@ -1010,6 +1055,9 @@ export const defaultTemplates = [
   {
     name: 'Dengue Duo Rapid (NS1 Antigen + IgM/IgG)',
     category: 'Serology',
+    code: 'SER-02',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 45,
     description: 'Differential detection of Dengue NS1 antigen and IgM/IgG antibodies for acute & convalescent phase',
     defaultPrice: 600.0,
     templateData: {
@@ -1052,6 +1100,9 @@ export const defaultTemplates = [
   {
     name: 'Malaria Antigen Rapid Card (Pv / Pf)',
     category: 'Serology',
+    code: 'SER-03',
+    specimenType: '2.0 mL EDTA whole blood (purple top)',
+    tatMinutes: 30,
     description: 'Rapid diagnostic card detecting Plasmodium vivax (Pv-LDH) and falciparum (Pf-HRP2) antigens',
     defaultPrice: 250.0,
     templateData: {
@@ -1083,6 +1134,9 @@ export const defaultTemplates = [
   {
     name: 'C-Reactive Protein (CRP Quantitative)',
     category: 'Serology',
+    code: 'SER-04',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 45,
     description: 'Acute phase inflammatory protein for bacterial infection and cardiovascular risk stratification',
     defaultPrice: 350.0,
     templateData: {
@@ -1108,6 +1162,9 @@ export const defaultTemplates = [
   {
     name: 'Rheumatoid Factor (RA / RF Quantitative)',
     category: 'Serology',
+    code: 'SER-05',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 45,
     description: 'Quantitative autoantibody detection for Rheumatoid Arthritis diagnosis',
     defaultPrice: 350.0,
     templateData: {
@@ -1133,6 +1190,9 @@ export const defaultTemplates = [
   {
     name: 'Viral Markers Screening (HIV, HBsAg, HCV)',
     category: 'Serology',
+    code: 'SER-06',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 60,
     description: 'Standard triple infectious blood screening for pre-operative and general health clearance',
     defaultPrice: 650.0,
     templateData: {
@@ -1175,6 +1235,9 @@ export const defaultTemplates = [
   {
     name: 'Thyroid Profile Total (T3, T4, TSH)',
     category: 'Endocrinology',
+    code: 'ENDO-01',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 90,
     description: 'Complete endocrine evaluation of hypothalamic-pituitary-thyroid axis',
     defaultPrice: 450.0,
     templateData: {
@@ -1222,6 +1285,9 @@ export const defaultTemplates = [
   {
     name: '25-OH Vitamin D Total',
     category: 'Endocrinology',
+    code: 'ENDO-02',
+    specimenType: '3.0 mL serum (yellow or red top), protected from light',
+    tatMinutes: 1440,
     description: 'Serum 25-Hydroxycalciferol (D2+D3) bone mineral density and deficiency marker',
     defaultPrice: 1200.0,
     templateData: {
@@ -1252,6 +1318,9 @@ export const defaultTemplates = [
   {
     name: 'Vitamin B12 (Cyanocobalamin)',
     category: 'Endocrinology',
+    code: 'ENDO-03',
+    specimenType: '3.0 mL serum (yellow or red top)',
+    tatMinutes: 1440,
     description: 'Neurological and megaloblastic anemia cofactor immunoassay',
     defaultPrice: 900.0,
     templateData: {
@@ -1284,6 +1353,9 @@ export async function seedDefaultPanelTemplates(dataSource: DataSource): Promise
       const template = repo.create({
         name: tpl.name,
         category: tpl.category,
+        code: tpl.code,
+        specimenType: tpl.specimenType,
+        tatMinutes: tpl.tatMinutes,
         description: tpl.description,
         defaultPrice: tpl.defaultPrice,
         templateData: tpl.templateData,
@@ -1292,6 +1364,9 @@ export async function seedDefaultPanelTemplates(dataSource: DataSource): Promise
     } else {
       // Update template data and price if already exists
       existing.category = tpl.category;
+      existing.code = tpl.code;
+      existing.specimenType = tpl.specimenType;
+      existing.tatMinutes = tpl.tatMinutes;
       existing.description = tpl.description;
       existing.defaultPrice = tpl.defaultPrice;
       existing.templateData = tpl.templateData;

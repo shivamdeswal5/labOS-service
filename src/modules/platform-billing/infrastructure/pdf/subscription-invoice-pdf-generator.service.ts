@@ -4,10 +4,10 @@ import { SubscriptionInvoice } from '../../domain/entities/subscription-invoice.
 
 export interface InvoicePdfOptions {
   invoice: SubscriptionInvoice;
-  labName?: string;
-  labAddress?: string;
-  planName?: string;
-  billingCycle?: string;
+  labName: string;
+  labAddress: string;
+  planName: string;
+  billingCycle: string;
 }
 
 @Injectable()
@@ -15,7 +15,7 @@ export class SubscriptionInvoicePdfGeneratorService {
   private readonly logger = new Logger(SubscriptionInvoicePdfGeneratorService.name);
 
   async generatePdf(options: InvoicePdfOptions): Promise<Buffer> {
-    const { invoice, labName = 'Diagnostic Laboratory', labAddress = 'India', planName = 'Growth Tier', billingCycle = 'MONTHLY' } = options;
+    const { invoice, labName, labAddress, planName, billingCycle } = options;
 
     return new Promise<Buffer>((resolve, reject) => {
       try {

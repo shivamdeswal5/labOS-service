@@ -1,4 +1,6 @@
 import { Controller, Post, Body, Req, BadRequestException } from '@nestjs/common';
+import { LAB_OWNER } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import { ScheduleSubscriptionDowngradeHandler } from './schedule-subscription-downgrade.handler';
 import { ScheduleSubscriptionDowngradeCommand } from './schedule-subscription-downgrade.command';
 import { ScheduleSubscriptionDowngradeDto } from './schedule-subscription-downgrade.dto';
@@ -7,6 +9,7 @@ import { ScheduleSubscriptionDowngradeDto } from './schedule-subscription-downgr
 export class ScheduleSubscriptionDowngradeController {
   constructor(private readonly handler: ScheduleSubscriptionDowngradeHandler) {}
 
+  @Roles(...LAB_OWNER)
   @Post()
   async scheduleDowngrade(
     @Req() req: any,

@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import * as crypto from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { RazorpayGatewayAdapter } from './razorpay.adapter';
+import { PlanSlugEnum } from '../../domain/enums/platform-billing.enums';
+import { PaymentGatewayNotConfiguredException } from '../../domain/exceptions/platform-billing.exceptions';
 
 describe('RazorpayGatewayAdapter', () => {
   let adapter: RazorpayGatewayAdapter;
@@ -99,6 +101,46 @@ describe('RazorpayGatewayAdapter', () => {
       expect(normalized.eventId).toBe('evt_failed_001');
       expect(normalized.eventType).toBe('PAYMENT_FAILED');
       expect(normalized.failureReason).toBe('Payment was declined by customer bank');
+    });
+  });
+
+  describe('fail-closed behaviour without live credentials', () => {
+    const orderInput = {
+      tenantId: 'lab-1',
+      planSlug: PlanSlugEnum.GROWTH,
+      amountInPaise: 99900,
+      currency: 'INR',
+      receiptNumber: 'RCPT-1',
+    };
+
+    function adapterWithoutKeys(nodeEnv: string | undefined): RazorpayGatewayAdapter {
+      const configService = {
+        get: (key: string, defaultVal?: string) => (key === 'NODE_ENV' ? nodeEnv : defaultVal),
+      } as unknown as ConfigService;
+      return new RazorpayGatewayAdapter(configService);
+    }
+
+    it('refuses to create a simulated order in production', async () => {
+      await expect(adapterWithoutKeys('production').createOrder(orderInput)).rejects.toBeInstanceOf(
+        PaymentGatewayNotConfiguredException,
+      );
+    });
+
+    it('refuses to create a simulated order when NODE_ENV is unset', async () => {
+      await expect(adapterWithoutKeys(undefined).createOrder(orderInput)).rejects.toBeInstanceOf(
+        PaymentGatewayNotConfiguredException,
+      );
+    });
+
+    it('still creates a simulated order in development', async () => {
+      const order = await adapterWithoutKeys('development').createOrder(orderInput);
+      expect(order.providerOrderId.startsWith('order_sim_')).toBe(true);
+    });
+
+    it('rejects webhooks signed with the old default secret in production', () => {
+      const rawBody = JSON.stringify({ event: 'payment.captured' });
+      const forged = crypto.createHmac('sha256', 'test_webhook_secret').update(rawBody).digest('hex');
+      expect(adapterWithoutKeys('production').verifyWebhookSignature(rawBody, forged)).toBe(false);
     });
   });
 });

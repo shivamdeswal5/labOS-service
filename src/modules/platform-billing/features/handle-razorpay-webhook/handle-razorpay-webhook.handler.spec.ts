@@ -115,8 +115,8 @@ describe('HandleRazorpayWebhookHandler', () => {
     mockRazorpayAdapter.verifyWebhookSignature.mockReturnValueOnce(false);
 
     const command = new HandleRazorpayWebhookCommand(
-      'bad_sig',
       Buffer.from('payload'),
+      'bad_sig',
       {},
     );
 
@@ -136,8 +136,8 @@ describe('HandleRazorpayWebhookHandler', () => {
     mockWebhookRepo.reserveEvent.mockResolvedValueOnce(null); // Already reserved!
 
     const command = new HandleRazorpayWebhookCommand(
-      'valid_sig',
       Buffer.from('payload'),
+      'valid_sig',
       {},
     );
 
@@ -180,8 +180,8 @@ describe('HandleRazorpayWebhookHandler', () => {
     });
 
     const command = new HandleRazorpayWebhookCommand(
-      'valid_sig',
       Buffer.from('payload'),
+      'valid_sig',
       {},
     );
 
@@ -248,8 +248,8 @@ describe('HandleRazorpayWebhookHandler', () => {
     txPaymentRepo.findOne.mockResolvedValueOnce(alreadySuccessfulPayment);
 
     const command = new HandleRazorpayWebhookCommand(
-      'valid_sig',
       Buffer.from('payload'),
+      'valid_sig',
       {},
     );
 
@@ -292,8 +292,8 @@ describe('HandleRazorpayWebhookHandler', () => {
     });
 
     const command = new HandleRazorpayWebhookCommand(
-      'valid_sig',
       Buffer.from('payload'),
+      'valid_sig',
       {},
     );
 
@@ -347,8 +347,8 @@ describe('HandleRazorpayWebhookHandler', () => {
     });
 
     const command = new HandleRazorpayWebhookCommand(
-      'valid_sig',
       Buffer.from('payload'),
+      'valid_sig',
       {},
     );
 
@@ -408,8 +408,8 @@ describe('HandleRazorpayWebhookHandler', () => {
     });
 
     const command = new HandleRazorpayWebhookCommand(
-      'valid_sig',
       Buffer.from('payload'),
+      'valid_sig',
       {},
     );
 
@@ -443,8 +443,8 @@ describe('HandleRazorpayWebhookHandler', () => {
     txPaymentRepo.findOne.mockResolvedValueOnce(heldPayment);
 
     const command = new HandleRazorpayWebhookCommand(
-      'valid_sig',
       Buffer.from('payload'),
+      'valid_sig',
       {},
     );
 

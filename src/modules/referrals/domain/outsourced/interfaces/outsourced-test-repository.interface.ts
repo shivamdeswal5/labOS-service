@@ -5,6 +5,7 @@ export const OUTSOURCED_TEST_REPOSITORY_TOKEN = Symbol('IOutsourcedTestRepositor
 
 export interface IOutsourcedTestRepository {
   findById(id: string, labId: string): Promise<OutsourcedTest | null>;
+  findPrintable(labId: string, reportId: string): Promise<OutsourcedTest[]>;
   findByReportId(labId: string, reportId: string): Promise<OutsourcedTest[]>;
   findByLabId(
     labId: string,

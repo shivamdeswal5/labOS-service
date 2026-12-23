@@ -1,4 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
+import { CLINICAL_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -14,6 +16,7 @@ import { RecipientTypeEnum } from '../../domain/notification/enums/recipient-typ
 export class ListNotificationsController {
   constructor(private readonly handler: ListNotificationsHandler) {}
 
+  @Roles(...CLINICAL_STAFF)
   @Get()
   async list(
     @CurrentUser() user: AuthenticatedUser,

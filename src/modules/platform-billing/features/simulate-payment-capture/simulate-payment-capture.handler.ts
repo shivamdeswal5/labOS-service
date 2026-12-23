@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Inject,
   Injectable,
   Logger,
@@ -33,6 +32,14 @@ import { RealtimeChannelEnum } from 'src/modules/websockets/contracts/enums/real
 import { EventMessage } from 'src/modules/websockets/contracts/event-message.interface';
 
 import { PgBossService, QUEUE_NAMES } from 'src/modules/shared/infrastructure/queue/pg-boss.service';
+import {
+  isPaymentSimulatorEnabled,
+  isSimulatedOrderId,
+} from '../../domain/payment/payment-simulator.policy';
+import {
+  NonSimulatedOrderException,
+  PaymentSimulatorDisabledException,
+} from '../../domain/exceptions/platform-billing.exceptions';
 
 @Injectable()
 export class SimulatePaymentCaptureHandler {
@@ -57,12 +64,13 @@ export class SimulatePaymentCaptureHandler {
   }> {
     const { labId, dto } = command;
 
-    const isSimulatedOrder =
-      dto.orderId.startsWith('order_sim_') || dto.orderId.startsWith('manual_ord_');
-    const isDevEnv = process.env.NODE_ENV !== 'production';
-
-    if (!isDevEnv && !isSimulatedOrder) {
-      throw new ForbiddenException('Simulation endpoint is only available for sandbox test orders');
+    // Both checks must pass. The old check let any order through whenever NODE_ENV was not
+    // exactly 'production' (including unset), so a lab could mark a real unpaid order as paid.
+    if (!isPaymentSimulatorEnabled(process.env.NODE_ENV)) {
+      throw new PaymentSimulatorDisabledException();
+    }
+    if (!isSimulatedOrderId(dto.orderId)) {
+      throw new NonSimulatedOrderException(dto.orderId);
     }
 
     const payment = await this.paymentRepo.findByOrderId(dto.orderId);

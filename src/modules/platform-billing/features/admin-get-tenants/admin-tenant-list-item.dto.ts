@@ -3,8 +3,8 @@ export class AdminTenantListItemDto {
   labName: string;
   city: string;
   phone: string;
-  ownerName: string;
-  ownerEmail: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
   planSlug: string;
   planName: string;
   status: string;

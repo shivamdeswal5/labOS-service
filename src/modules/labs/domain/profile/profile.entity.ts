@@ -41,9 +41,27 @@ export class Profile extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   qualification: string | null;
 
+  /** Registration with the National or a State Medical Council, printed with the signature on reports. */
+  @Column({ type: 'text', name: 'council_registration_number', nullable: true })
+  councilRegistrationNumber: string | null;
+
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt: Date;
 
   @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
   updatedAt: Date;
+
+  /**
+   * Whether this person may sign off (finalize or amend) a medical report.
+   *
+   * Indian law requires lab reports to be signed by a registered medical practitioner (Supreme Court order of
+   * 12 Dec 2017; Clinical Establishments (Central Government) Amendment Rules 2018). The exact qualification depends on
+   * the lab's level and state, so the lab decides whom it designates; the system guarantees the signer is a pathologist
+   * or the owner, with a medical council registration number on record. Technicians and phlebotomists never sign.
+   */
+  canSignReports(): boolean {
+    const hasSignatoryRole = this.role === RoleEnum.PATHOLOGIST || this.role === RoleEnum.OWNER;
+    const isRegisteredPractitioner = Boolean(this.councilRegistrationNumber?.trim());
+    return hasSignatoryRole && isRegisteredPractitioner;
+  }
 }

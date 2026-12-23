@@ -82,8 +82,10 @@ export class SubscriptionLifecycleCron implements OnModuleInit, OnModuleDestroy 
         new Date(sub.currentPeriodEnd).getTime() <= now.getTime()
       ) {
         if (sub.scheduledPlanId) {
-          const previousPlanName = sub.plan?.name || 'Previous Plan';
           sub.planId = sub.scheduledPlanId;
+          // The loaded relation would otherwise write the old plan back.
+          sub.plan = sub.scheduledPlan!;
+          sub.scheduledPlan = null;
           if (sub.scheduledBillingCycle) {
             sub.billingCycle = sub.scheduledBillingCycle;
           }
@@ -100,7 +102,7 @@ export class SubscriptionLifecycleCron implements OnModuleInit, OnModuleDestroy 
             labId: sub.labId,
             status: sub.status,
             planId: sub.planId,
-            message: `Scheduled transition from ${previousPlanName} executed. Entered grace period for renewal.`,
+            message: 'Your scheduled plan change has taken effect. Renew within 72 hours to keep working.',
           });
 
           this.logger.log(

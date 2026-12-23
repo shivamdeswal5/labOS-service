@@ -1,4 +1,6 @@
 import { Controller, Get, Param, Res } from '@nestjs/common';
+import { CLINICAL_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import type { Response } from 'express';
 import {
   CurrentUser,
@@ -11,6 +13,7 @@ import { GetReportPdfQuery } from './get-report-pdf.query';
 export class GetReportPdfController {
   constructor(private readonly handler: GetReportPdfHandler) {}
 
+  @Roles(...CLINICAL_STAFF)
   @Get(':id/pdf')
   async getPdf(
     @CurrentUser() user: AuthenticatedUser,

@@ -1,25 +1,50 @@
 import { Injectable, Logger } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import * as QRCode from 'qrcode';
+import type { PrintedParameter } from 'src/modules/reports/domain/report/printed-panel';
 import { Report } from 'src/modules/reports/domain/report/report.entity';
+import { ReportValue } from 'src/modules/reports/domain/report/report-value.entity';
 import { Lab } from 'src/modules/labs/domain/lab/lab.entity';
 import { Profile } from 'src/modules/labs/domain/profile/profile.entity';
+import { OutsourcedTest } from 'src/modules/referrals/domain/outsourced/outsourced-test.entity';
+import { SIGNATURE_IMAGE_PATTERN } from 'src/modules/labs/domain/profile/signature-image';
 import { ReferringDoctor } from 'src/modules/referrals/domain/doctor/referring-doctor.entity';
-import { StructuredNormalRange } from 'src/modules/panels/domain/panel/value-objects/normal-range.value-object';
+import { NormalRange, RangeVerdictEnum, StructuredNormalRange } from 'src/modules/panels/domain/panel/value-objects/normal-range.value-object';
 import { NormalRangeTypeEnum } from 'src/modules/panels/domain/panel/enums/normal-range-type.enum';
 import { SexEnum } from 'src/modules/shared/domain/enums/sex.enum';
+import { ReportStatusEnum } from 'src/modules/reports/domain/report/enums/report-status.enum';
 import {
   PDF_LAYOUT_CONSTANTS,
   ensurePdfPageSpace,
   resolvePdfPrintLayout,
 } from './report-pdf-layout.helper';
 
+/** Widths of the results table, in points. */
+const COLUMN_WIDTHS = { param: 170, value: 75, flag: 68, unit: 60, range: 134 };
+
+/** The words printed beside a result: the same as on the screen. */
+const FLAG_LABELS: Record<RangeVerdictEnum, string> = {
+  [RangeVerdictEnum.NORMAL]: 'Normal',
+  [RangeVerdictEnum.LOW]: 'LOW',
+  [RangeVerdictEnum.HIGH]: 'HIGH',
+  [RangeVerdictEnum.CRITICAL_LOW]: 'CRITICAL LOW',
+  [RangeVerdictEnum.CRITICAL_HIGH]: 'CRITICAL HIGH',
+  [RangeVerdictEnum.ABNORMAL]: 'ABNORMAL',
+  [RangeVerdictEnum.NOT_CHECKED]: '-',
+};
+const MIN_ROW_HEIGHT = 16;
+
 export interface GenerateReportPdfOptions {
   report: Report;
   lab: Lab;
   pathologist?: Profile | null;
   referringDoctor?: ReferringDoctor | null;
-  publicAppUrl?: string;
+  /** Tests done by a referral laboratory for this report. */
+  outsourcedTests?: OutsourcedTest[];
+  /** Patient-facing link encoded in the QR code; build it with buildPublicReportUrl(). */
+  publicReportUrl: string;
+  /** Prints the patient's phone number. Off by default: never turn it on for a public (share link) PDF. */
+  includePatientPhone?: boolean;
   compress?: boolean;
 }
 
@@ -28,11 +53,12 @@ export class ReportPdfGeneratorService {
   private readonly logger = new Logger(ReportPdfGeneratorService.name);
 
   async generatePdf(options: GenerateReportPdfOptions): Promise<Buffer> {
-    const { report, lab, pathologist, referringDoctor, publicAppUrl, compress = true } = options;
-    const layout = resolvePdfPrintLayout(lab.printSettings);
+    const { report, lab, pathologist, referringDoctor, outsourcedTests = [], publicReportUrl, includePatientPhone = false, compress = true } = options;
+    // A PDF is read on a screen, so it always carries the lab's own header and footer. Leaving them out for pre-printed
+    // paper is only for the Print button; a patient must never receive a report without the lab's name.
+    const layout = resolvePdfPrintLayout(null);
 
-    const baseUrl = publicAppUrl || 'https://labos.app';
-    const verifyUrl = `${baseUrl}/api/v1/public/reports/${report.shareToken}`;
+    const verifyUrl = publicReportUrl;
 
     const qrBuffer = await QRCode.toBuffer(verifyUrl, {
       width: 55,
@@ -89,26 +115,21 @@ export class ReportPdfGeneratorService {
             cursorY = doc.y + 2;
           }
 
-          const addressText = lab.address || 'Standard Laboratory Address, India';
-          const contactText =
-            lab.phoneNumbers && lab.phoneNumbers.length > 0
-              ? `Phone: ${lab.phoneNumbers.join(', ')}`
-              : 'Phone: Contact Laboratory Helpdesk';
+          // Print only what the lab actually entered; never placeholder contact details.
+          const contactLine = [
+            lab.address,
+            lab.phoneNumbers.length > 0 ? `Phone: ${lab.phoneNumbers.join(', ')}` : null,
+          ]
+            .filter((part): part is string => Boolean(part && part.trim()))
+            .join(' | ');
 
           doc
             .font('Helvetica')
             .fontSize(8)
             .fillColor(primaryDark)
-            .text(`${addressText} | ${contactText}`, 40, cursorY);
+            .text(contactLine, 40, cursorY);
 
-          cursorY = doc.y + 3;
-
-          doc
-            .font('Helvetica-Bold')
-            .fontSize(7.5)
-            .fillColor('#047857')
-            .text('NABL / ISO 15189 COMPLIANT CLINICAL REPORTING', 40, cursorY);
-
+          // No accreditation line: LabOS does not record a lab's NABL status, so it must not claim one.
           cursorY = doc.y + 6;
 
           // Divider Line
@@ -168,51 +189,47 @@ export class ReportPdfGeneratorService {
         doc.font('Helvetica-Bold').text('Sample Collected: ', col2X, pRowY, { continued: true });
         const collectedDateStr = report.sampleCollectedAt
           ? new Date(report.sampleCollectedAt).toLocaleString('en-IN')
-          : 'Standard Timing';
+          : 'Not recorded';
         doc.font('Helvetica').text(collectedDateStr);
 
         pRowY += 14;
         doc.font('Helvetica-Bold').text('Report Finalized: ', col2X, pRowY, { continued: true });
         const finalizedDateStr = report.finalizedAt
           ? new Date(report.finalizedAt).toLocaleString('en-IN')
-          : new Date().toLocaleString('en-IN');
+          : 'Not signed yet';
         doc.font('Helvetica').text(finalizedDateStr);
 
-        pRowY += 14;
-        doc.font('Helvetica-Bold').text('Contact: ', col2X, pRowY, { continued: true });
-        doc.font('Helvetica').text(report.patient?.phone || 'N/A');
+        if (includePatientPhone) {
+          pRowY += 14;
+          doc.font('Helvetica-Bold').text('Contact: ', col2X, pRowY, { continued: true });
+          doc.font('Helvetica').text(report.patient?.phone || 'N/A');
+        }
 
         cursorY = patientBoxY + patientBoxHeight + 12;
 
         // 4. Test Results Table Header
         const tableHeaderY = cursorY;
-        const colWidths = {
-          param: 180,
-          value: 75,
-          flag: 50,
-          unit: 60,
-          range: 150,
-        };
 
         doc.rect(40, tableHeaderY, 515, 18).fill('#1e293b');
 
         doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#ffffff');
         let hX = 48;
         doc.text('TEST / PARAMETER', hX, tableHeaderY + 5);
-        hX += colWidths.param;
-        doc.text('VALUE', hX, tableHeaderY + 5, { width: colWidths.value, align: 'center' });
-        hX += colWidths.value;
-        doc.text('FLAG', hX, tableHeaderY + 5, { width: colWidths.flag, align: 'center' });
-        hX += colWidths.flag;
-        doc.text('UNITS', hX, tableHeaderY + 5, { width: colWidths.unit, align: 'center' });
-        hX += colWidths.unit;
+        hX += COLUMN_WIDTHS.param;
+        doc.text('VALUE', hX, tableHeaderY + 5, { width: COLUMN_WIDTHS.value, align: 'center' });
+        hX += COLUMN_WIDTHS.value;
+        doc.text('FLAG', hX, tableHeaderY + 5, { width: COLUMN_WIDTHS.flag, align: 'center' });
+        hX += COLUMN_WIDTHS.flag;
+        doc.text('UNITS', hX, tableHeaderY + 5, { width: COLUMN_WIDTHS.unit, align: 'center' });
+        hX += COLUMN_WIDTHS.unit;
         doc.text('REFERENCE INTERVAL', hX, tableHeaderY + 5);
 
         cursorY = tableHeaderY + 22;
 
         // 5. Render Test Panels and Parameter Rows
-        const panels = report.reportPanels?.map((rp) => rp.panel) || [];
+        const panels = report.printedPanels();
         const values = report.values || [];
+        const valueOf = new Map(values.map((value) => [value.parameterId, value]));
 
         // If report has panels, iterate by panel
         if (panels.length > 0) {
@@ -232,102 +249,9 @@ export class ReportPdfGeneratorService {
 
             cursorY += 18;
 
-            // Match values belonging to this panel's parameters
-            const panelParamIds = new Set(
-              panel.sections?.flatMap((s) => s.parameters?.map((p) => p.id) || []) || [],
-            );
-
-            const panelValues = values.filter((v) => panelParamIds.has(v.parameterId));
-            const valuesToRender = panelValues.length > 0 ? panelValues : values;
-
-            for (const val of valuesToRender) {
-              const param = val.parameter;
-              const isAbnormal = val.isOutOfRange;
-              const rowHeight = 16;
-
-              // Row background zebra or plain
-              doc
-                .strokeColor('#f1f5f9')
-                .lineWidth(0.5)
-                .moveTo(40, cursorY + rowHeight)
-                .lineTo(555, cursorY + rowHeight)
-                .stroke();
-
-              let rX = 48;
-
-              // Parameter Name
-              doc
-                .font(isAbnormal ? 'Helvetica-Bold' : 'Helvetica')
-                .fontSize(8)
-                .fillColor(isAbnormal ? '#b91c1c' : primaryDark)
-                .text(param?.name || 'Parameter', rX, cursorY + 3, {
-                  width: colWidths.param - 10,
-                });
-
-              rX += colWidths.param;
-
-              // Observed Value
-              doc
-                .font(isAbnormal ? 'Helvetica-Bold' : 'Helvetica')
-                .fontSize(8.5)
-                .fillColor(isAbnormal ? '#dc2626' : primaryDark)
-                .text(val.value || 'N/A', rX, cursorY + 3, {
-                  width: colWidths.value,
-                  align: 'center',
-                });
-
-              rX += colWidths.value;
-
-              // Status Flag
-              if (isAbnormal) {
-                doc
-                  .font('Helvetica-Bold')
-                  .fontSize(7.5)
-                  .fillColor('#dc2626')
-                  .text('ABNORMAL', rX, cursorY + 3, {
-                    width: colWidths.flag,
-                    align: 'center',
-                  });
-              } else {
-                doc
-                  .font('Helvetica')
-                  .fontSize(7.5)
-                  .fillColor(textMuted)
-                  .text('Normal', rX, cursorY + 3, {
-                    width: colWidths.flag,
-                    align: 'center',
-                  });
-              }
-
-              rX += colWidths.flag;
-
-              // Units
-              doc
-                .font('Helvetica')
-                .fontSize(7.5)
-                .fillColor(textMuted)
-                .text(param?.unit || '-', rX, cursorY + 3, {
-                  width: colWidths.unit,
-                  align: 'center',
-                });
-
-              rX += colWidths.unit;
-
-              // Reference Range
-              const rangeText = this.formatReferenceRange(
-                param?.normalRange,
-                report.patient?.sex,
-              );
-              doc
-                .font('Helvetica')
-                .fontSize(7.5)
-                .fillColor(textMuted)
-                .text(rangeText, rX, cursorY + 3, { width: colWidths.range });
-
-              cursorY += rowHeight;
-
-              // Check if near bottom of page cleanly respecting footer band
-              cursorY = ensurePdfPageSpace(doc, cursorY, rowHeight, layout);
+            // Every ordered test is printed, also one without a result, so nothing goes missing unnoticed.
+            for (const parameter of panel.sections.flatMap((section) => section.parameters)) {
+              cursorY = this.drawResultRow(doc, cursorY, layout, parameter, valueOf.get(parameter.id), report.patient?.sex);
             }
 
             cursorY += 6;
@@ -335,60 +259,7 @@ export class ReportPdfGeneratorService {
         } else {
           // Fallback if no panels joined
           for (const val of values) {
-            cursorY = ensurePdfPageSpace(doc, cursorY, 16, layout);
-            const param = val.parameter;
-            const isAbnormal = val.isOutOfRange;
-            const rowHeight = 16;
-
-            let rX = 48;
-            doc
-              .font(isAbnormal ? 'Helvetica-Bold' : 'Helvetica')
-              .fontSize(8)
-              .fillColor(isAbnormal ? '#b91c1c' : primaryDark)
-              .text(param?.name || 'Parameter', rX, cursorY + 3, { width: colWidths.param });
-
-            rX += colWidths.param;
-            doc
-              .font(isAbnormal ? 'Helvetica-Bold' : 'Helvetica')
-              .fontSize(8.5)
-              .fillColor(isAbnormal ? '#dc2626' : primaryDark)
-              .text(val.value || 'N/A', rX, cursorY + 3, {
-                width: colWidths.value,
-                align: 'center',
-              });
-
-            rX += colWidths.value;
-            doc
-              .font('Helvetica')
-              .fontSize(7.5)
-              .fillColor(textMuted)
-              .text(isAbnormal ? 'ABNORMAL' : 'Normal', rX, cursorY + 3, {
-                width: colWidths.flag,
-                align: 'center',
-              });
-
-            rX += colWidths.flag;
-            doc
-              .font('Helvetica')
-              .fontSize(7.5)
-              .fillColor(textMuted)
-              .text(param?.unit || '-', rX, cursorY + 3, {
-                width: colWidths.unit,
-                align: 'center',
-              });
-
-            rX += colWidths.unit;
-            const rangeText = this.formatReferenceRange(
-              param?.normalRange,
-              report.patient?.sex,
-            );
-            doc
-              .font('Helvetica')
-              .fontSize(7.5)
-              .fillColor(textMuted)
-              .text(rangeText, rX, cursorY + 3);
-
-            cursorY += rowHeight;
+            cursorY = this.drawResultRow(doc, cursorY, layout, val.parameter, val, report.patient?.sex);
           }
         }
 
@@ -413,6 +284,10 @@ export class ReportPdfGeneratorService {
             .text(report.remarks, 48, cursorY + 16, { width: 500 });
 
           cursorY += 42;
+        }
+
+        if (outsourcedTests.length > 0) {
+          cursorY = this.drawOutsourcedTests(doc, outsourcedTests, cursorY, layout);
         }
 
         // 7. Footer & Verification Section (Respects pre-printed footer margin when active)
@@ -447,35 +322,47 @@ export class ReportPdfGeneratorService {
           .font('Helvetica')
           .fontSize(5.5)
           .fillColor(textMuted)
-          .text(`Ref: ${report.reportNumber || 'Verified'}`, 105, footerY + 38);
+          .text(`Ref: ${report.reportNumber}`, 105, footerY + 38);
 
-        // Pathologist Sign-off (Right-aligned)
+        // Sign-off (right-aligned). Print only real data: a medical report must never show an
+        // invented signatory or qualification, and only a finalized report is "verified".
         const signX = 360;
-        doc
-          .font('Helvetica-Bold')
-          .fontSize(8.5)
-          .fillColor(primaryDark)
-          .text(pathologist?.fullName || 'Dr. Consultant Pathologist', signX, footerY + 14, {
-            width: 190,
-            align: 'right',
-          });
+        if (pathologist) {
+          const signature = SIGNATURE_IMAGE_PATTERN.test(pathologist.signatureUrl ?? '')
+            ? Buffer.from(pathologist.signatureUrl!.split(',')[1], 'base64')
+            : null;
+          if (signature && report.status === ReportStatusEnum.FINALIZED) {
+            doc.image(signature, signX + 90, footerY - 12, { fit: [100, 24], align: 'right' });
+          }
 
-        doc
-          .font('Helvetica')
-          .fontSize(7)
-          .fillColor(textMuted)
-          .text(
-            pathologist?.qualification || 'M.D. (Pathology), DCP',
-            signX,
-            footerY + 26,
-            { width: 190, align: 'right' },
-          );
+          doc
+            .font('Helvetica-Bold')
+            .fontSize(8.5)
+            .fillColor(primaryDark)
+            .text(pathologist.fullName, signX, footerY + 14, { width: 190, align: 'right' });
 
+          // The registration number is what identifies a registered medical practitioner as the signer.
+          const credentials = [
+            pathologist.qualification,
+            pathologist.councilRegistrationNumber ? `Reg. No. ${pathologist.councilRegistrationNumber}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          if (credentials) {
+            doc
+              .font('Helvetica')
+              .fontSize(7)
+              .fillColor(textMuted)
+              .text(credentials, signX, footerY + 26, { width: 190, align: 'right' });
+          }
+        }
+
+        const isFinalized = report.status === ReportStatusEnum.FINALIZED;
         doc
           .font('Helvetica-Oblique')
           .fontSize(6.5)
-          .fillColor('#047857')
-          .text('Digitally Verified & Authorized', signX, footerY + 37, {
+          .fillColor(isFinalized ? '#047857' : '#b45309')
+          .text(isFinalized ? 'Digitally Verified & Authorized' : 'DRAFT - Not yet verified', signX, footerY + 37, {
             width: 190,
             align: 'right',
           });
@@ -501,6 +388,72 @@ export class ReportPdfGeneratorService {
         reject(error);
       }
     });
+  }
+
+  /** Results from another laboratory are attributed to it: the signer of this report did not perform them. */
+  private drawOutsourcedTests(
+    doc: PDFKit.PDFDocument,
+    tests: OutsourcedTest[],
+    startY: number,
+    layout: ReturnType<typeof resolvePdfPrintLayout>,
+  ): number {
+    const textWidth = 499;
+    let y = ensurePdfPageSpace(doc, startY + 8, 50, layout);
+    doc.rect(40, y, 515, 14).fill('#e2e8f0');
+    doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text('TESTS PERFORMED BY A REFERRAL LABORATORY', 48, y + 3);
+    y += 20;
+
+    for (const test of tests) {
+      const received = test.receivedAt ? `, received ${new Date(test.receivedAt).toLocaleDateString('en-IN')}` : '';
+      const title = `${test.testName} (performed by ${test.referenceLabName}${received})`;
+      const result = test.resultSummary ?? 'Result pending';
+      doc.font('Helvetica-Bold').fontSize(8);
+      const titleHeight = doc.heightOfString(title, { width: textWidth });
+      doc.font('Helvetica').fontSize(8);
+      const resultHeight = doc.heightOfString(result, { width: textWidth });
+
+      y = ensurePdfPageSpace(doc, y, titleHeight + resultHeight + 10, layout);
+      doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(title, 48, y, { width: textWidth });
+      doc.font('Helvetica').text(result, 48, y + titleHeight + 2, { width: textWidth });
+      y += titleHeight + resultHeight + 10;
+    }
+    return y;
+  }
+
+  /** Draws one test (name, result, flag, unit, range) and returns where the next row starts. No result shows as "-". */
+  private drawResultRow(
+    doc: PDFKit.PDFDocument,
+    startY: number,
+    layout: ReturnType<typeof resolvePdfPrintLayout>,
+    parameter: PrintedParameter,
+    result: ReportValue | undefined,
+    sex: SexEnum | undefined,
+  ): number {
+    const value = result?.value?.trim() ?? '';
+    // A signed report prints its signed range, so this is what the signer saw.
+    const flag = FLAG_LABELS[NormalRange.evaluate(parameter.normalRange, value, sex)];
+    const isAbnormal = NormalRange.isOutOfRange(parameter.normalRange, value, sex);
+    const resultFont = isAbnormal ? 'Helvetica-Bold' : 'Helvetica';
+    const cells = [
+      { text: parameter.name, width: COLUMN_WIDTHS.param, font: resultFont, size: 8, color: isAbnormal ? '#b91c1c' : '#0f172a' },
+      { text: value || '-', width: COLUMN_WIDTHS.value, font: resultFont, size: 8.5, color: isAbnormal ? '#dc2626' : '#0f172a', align: 'center' },
+      { text: flag, width: COLUMN_WIDTHS.flag, font: resultFont, size: 7.5, color: isAbnormal ? '#dc2626' : '#64748b', align: 'center' },
+      { text: parameter.unit || '-', width: COLUMN_WIDTHS.unit, font: 'Helvetica', size: 7.5, color: '#64748b', align: 'center' },
+      { text: this.formatReferenceRange(parameter.normalRange, sex), width: COLUMN_WIDTHS.range, font: 'Helvetica', size: 7.5, color: '#64748b' },
+    ] as const;
+
+    // A long name or text result takes more lines; the row grows so that it never runs into the next one.
+    const heights = cells.map(({ text, width, font, size }) => doc.font(font).fontSize(size).heightOfString(text, { width: width - 6 }));
+    const rowHeight = Math.max(MIN_ROW_HEIGHT, ...heights.map((height) => height + 7));
+    const y = ensurePdfPageSpace(doc, startY, rowHeight, layout);
+
+    let x = 48;
+    for (const { text, width, font, size, color, ...cell } of cells) {
+      doc.font(font).fontSize(size).fillColor(color).text(text, x, y + 3, { width: width - 6, align: 'align' in cell ? cell.align : 'left' });
+      x += width;
+    }
+    doc.strokeColor('#f1f5f9').lineWidth(0.5).moveTo(40, y + rowHeight).lineTo(555, y + rowHeight).stroke();
+    return y + rowHeight;
   }
 
   private formatReferenceRange(

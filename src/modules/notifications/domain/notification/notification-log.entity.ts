@@ -80,7 +80,7 @@ export class NotificationLog extends BaseDomainEntity {
   @Column({ type: 'jsonb', nullable: true })
   payload: Record<string, any> | null;
 
-  @Column({ type: 'varchar', length: 50, default: 'mock' })
+  @Column({ type: 'varchar', length: 50, default: 'none' })
   provider: string;
 
   @Column({

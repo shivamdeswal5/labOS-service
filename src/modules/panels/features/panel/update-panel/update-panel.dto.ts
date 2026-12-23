@@ -4,6 +4,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   MinLength,
   ValidateNested,
@@ -21,6 +22,21 @@ export class UpdatePanelDto {
   @IsString()
   @MinLength(2)
   category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  code?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  specimenType?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  tatMinutes?: number | null;
 
   @IsOptional()
   @IsNumber()

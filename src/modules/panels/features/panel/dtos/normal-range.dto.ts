@@ -37,4 +37,12 @@ export class StructuredNormalRangeDto {
   @IsOptional()
   @IsString()
   text?: string;
+
+  @IsOptional()
+  @IsNumber()
+  panicLow?: number;
+
+  @IsOptional()
+  @IsNumber()
+  panicHigh?: number;
 }

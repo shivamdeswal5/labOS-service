@@ -12,6 +12,7 @@ import { EventsGateway } from 'src/modules/websockets/infrastructure/gateways/ev
 import { RealtimeRoomBuilder } from 'src/modules/websockets/contracts/realtime-room.builder';
 import { RealtimeChannelEnum } from 'src/modules/websockets/contracts/enums/realtime-channel.enum';
 import { EventMessage } from 'src/modules/websockets/contracts/event-message.interface';
+import { TenantSubscription } from '../../domain/entities/tenant-subscription.entity';
 import { AdminToggleTenantStatusCommand } from './admin-toggle-tenant-status.command';
 import { SubscriptionStatusEnum, BillingCycleEnum, PlanSlugEnum } from '../../domain/enums/platform-billing.enums';
 import { SubscriptionNotFoundException } from '../../domain/exceptions/platform-billing.exceptions';
@@ -22,6 +23,13 @@ export interface AdminToggleTenantStatusResult {
   previousStatus: string;
   newStatus: string;
   updatedAt: string;
+}
+
+/** A paid period starts later than the trial did; until then the two starts are the same moment. */
+function isUnpaidTrial({ trialStart, trialEnd, currentPeriodStart }: TenantSubscription): boolean {
+  if (!trialStart || !trialEnd || !currentPeriodStart) return false;
+  const start = new Date(trialStart).getTime();
+  return new Date(trialEnd).getTime() > start && new Date(currentPeriodStart).getTime() === start;
 }
 
 @Injectable()
@@ -65,7 +73,11 @@ export class AdminToggleTenantStatusHandler {
     }
 
     const previousStatus = subscription.status;
-    const targetStatus = dto.status as SubscriptionStatusEnum;
+    // A lab still on its trial resumes as a trial: ACTIVE would count it as a paying customer.
+    const targetStatus =
+      dto.status === 'ACTIVE' && isUnpaidTrial(subscription)
+        ? SubscriptionStatusEnum.TRIALING
+        : (dto.status as SubscriptionStatusEnum);
 
     subscription.status = targetStatus;
     await this.subscriptionRepo.save(subscription);

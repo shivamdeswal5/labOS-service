@@ -10,6 +10,15 @@ import {
   GatewayPaymentStatusResult,
 } from '../../domain/ports/payment-gateway.port';
 import { PaymentProviderEnum, PaymentStatusEnum } from '../../domain/enums/platform-billing.enums';
+import {
+  SIMULATED_ORDER_PREFIX,
+  isPaymentSimulatorEnabled,
+} from '../../domain/payment/payment-simulator.policy';
+import { PaymentGatewayNotConfiguredException } from '../../domain/exceptions/platform-billing.exceptions';
+
+const PLACEHOLDER_KEY_ID = 'rzp_test_placeholder';
+const PLACEHOLDER_KEY_SECRET = 'test_secret_placeholder';
+const DEV_WEBHOOK_SECRET = 'test_webhook_secret';
 
 @Injectable()
 export class RazorpayGatewayAdapter implements IPaymentGatewayPort {
@@ -20,10 +29,18 @@ export class RazorpayGatewayAdapter implements IPaymentGatewayPort {
   private readonly keySecret: string;
   private readonly webhookSecret: string;
 
+  private readonly simulatorEnabled: boolean;
+
   constructor(private readonly configService: ConfigService) {
-    this.keyId = this.configService.get<string>('RAZORPAY_KEY_ID', 'rzp_test_placeholder');
-    this.keySecret = this.configService.get<string>('RAZORPAY_KEY_SECRET', 'test_secret_placeholder');
-    this.webhookSecret = this.configService.get<string>('RAZORPAY_WEBHOOK_SECRET', 'test_webhook_secret');
+    this.simulatorEnabled = isPaymentSimulatorEnabled(this.configService.get<string>('NODE_ENV'));
+    this.keyId = this.configService.get<string>('RAZORPAY_KEY_ID', PLACEHOLDER_KEY_ID);
+    this.keySecret = this.configService.get<string>('RAZORPAY_KEY_SECRET', PLACEHOLDER_KEY_SECRET);
+    // No default webhook secret outside development: a guessable default would let anyone
+    // forge a "payment.captured" webhook and activate a subscription for free.
+    this.webhookSecret = this.configService.get<string>(
+      'RAZORPAY_WEBHOOK_SECRET',
+      this.simulatorEnabled ? DEV_WEBHOOK_SECRET : '',
+    );
 
     this.razorpay = new Razorpay({
       key_id: this.keyId,
@@ -34,15 +51,19 @@ export class RazorpayGatewayAdapter implements IPaymentGatewayPort {
   async createOrder(input: CreateGatewayOrderInput): Promise<GatewayOrderResult> {
     const isPlaceholder =
       !this.keySecret ||
-      this.keySecret === 'test_secret_placeholder' ||
-      this.keyId === 'rzp_test_placeholder';
+      this.keySecret === PLACEHOLDER_KEY_SECRET ||
+      this.keyId === PLACEHOLDER_KEY_ID;
 
     if (isPlaceholder) {
+      if (!this.simulatorEnabled) {
+        this.logger.error('Razorpay credentials are missing outside development; refusing to create a simulated order.');
+        throw new PaymentGatewayNotConfiguredException();
+      }
       this.logger.warn(
         'RAZORPAY_KEY_ID is not configured with live credentials. Generating sandbox simulation order.',
       );
       return {
-        providerOrderId: `order_sim_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        providerOrderId: `${SIMULATED_ORDER_PREFIX}${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
         provider: this.provider,
         amountInPaise: Number(input.amountInPaise),
         currency: input.currency || 'INR',

@@ -16,7 +16,7 @@ export class CreateNotificationLogsTable1710000006001 implements MigrationInterf
         "status" smallint NOT NULL DEFAULT 0,
         "message_content" text NOT NULL,
         "payload" jsonb,
-        "provider" varchar(50) NOT NULL DEFAULT 'mock',
+        "provider" varchar(50) NOT NULL DEFAULT 'none',
         "provider_message_id" varchar(255),
         "sent_at" TIMESTAMP WITH TIME ZONE,
         "delivered_at" TIMESTAMP WITH TIME ZONE,

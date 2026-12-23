@@ -13,6 +13,10 @@ export class WhatsAppCloudProvider implements INotificationProvider {
 
   constructor(private readonly configService: ConfigService) {}
 
+  isConfigured(): boolean {
+    return true;
+  }
+
   async send(payload: SendNotificationPayload): Promise<SendNotificationResult> {
     const apiToken = this.configService.get<string>('WHATSAPP_API_TOKEN');
     const phoneNumberId = this.configService.get<string>(

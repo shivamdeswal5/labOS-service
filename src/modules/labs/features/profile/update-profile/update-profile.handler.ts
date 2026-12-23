@@ -25,6 +25,9 @@ export class UpdateProfileHandler {
     if (dto.fullName !== undefined) profile.fullName = dto.fullName;
     if (dto.qualification !== undefined) profile.qualification = dto.qualification;
     if (dto.signatureUrl !== undefined) profile.signatureUrl = dto.signatureUrl;
+    if (dto.councilRegistrationNumber !== undefined) {
+      profile.councilRegistrationNumber = dto.councilRegistrationNumber?.trim() || null;
+    }
 
     return this.profileRepository.save(profile);
   }

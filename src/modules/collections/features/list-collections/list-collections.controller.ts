@@ -1,4 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
+import { HOME_COLLECTION_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -11,6 +13,7 @@ import { CollectionStatusEnum } from '../../domain/collection/enums/collection-s
 export class ListCollectionsController {
   constructor(private readonly handler: ListCollectionsHandler) {}
 
+  @Roles(...HOME_COLLECTION_STAFF)
   @Get()
   async list(
     @CurrentUser() user: AuthenticatedUser,

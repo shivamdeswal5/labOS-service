@@ -17,8 +17,10 @@ export class CreateReportsTable1710000003002 implements MigrationInterface {
         "sample_collected_at" TIMESTAMP WITH TIME ZONE,
         "results_entered_at" TIMESTAMP WITH TIME ZONE,
         "finalized_at" TIMESTAMP WITH TIME ZONE,
+        "finalized_by" uuid,
         "delivered_at" TIMESTAMP WITH TIME ZONE,
         "remarks" text,
+        "signed_panels" jsonb,
         "share_token" varchar(64) NOT NULL,
         "share_expires_at" TIMESTAMP WITH TIME ZONE,
         "pdf_url" text,
@@ -29,7 +31,8 @@ export class CreateReportsTable1710000003002 implements MigrationInterface {
         CONSTRAINT "PK_reports_id" PRIMARY KEY ("id"),
         CONSTRAINT "UQ_reports_share_token" UNIQUE ("share_token"),
         CONSTRAINT "FK_reports_lab_id" FOREIGN KEY ("lab_id") REFERENCES "labs"("id") ON DELETE CASCADE,
-        CONSTRAINT "FK_reports_patient_id" FOREIGN KEY ("patient_id") REFERENCES "patients"("id") ON DELETE RESTRICT
+        CONSTRAINT "FK_reports_patient_id" FOREIGN KEY ("patient_id") REFERENCES "patients"("id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_reports_finalized_by" FOREIGN KEY ("finalized_by") REFERENCES "profiles"("id")
       );
 
       CREATE UNIQUE INDEX IF NOT EXISTS "IDX_reports_lab_id_report_number" ON "reports" ("lab_id", "report_number");

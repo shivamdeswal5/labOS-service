@@ -3,9 +3,10 @@ import {
   Post,
   Param,
   Body,
-  UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
+import { CLINICAL_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -18,6 +19,7 @@ import { ResendNotificationDto } from './resend-notification.dto';
 export class ResendNotificationController {
   constructor(private readonly handler: ResendNotificationHandler) { }
 
+  @Roles(...CLINICAL_STAFF)
   @Post(':id/resend')
   async resend(
     @CurrentUser() user: AuthenticatedUser,

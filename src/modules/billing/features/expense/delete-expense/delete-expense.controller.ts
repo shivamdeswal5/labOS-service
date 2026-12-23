@@ -1,4 +1,6 @@
 import { Controller, Delete, Param, HttpCode, HttpStatus } from '@nestjs/common';
+import { LAB_OWNER } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import { CurrentUser, type AuthenticatedUser } from 'src/modules/shared/decorators/current-user.decorator';
 import { DeleteExpenseHandler } from './delete-expense.handler';
 import { DeleteExpenseCommand } from './delete-expense.command';
@@ -7,6 +9,7 @@ import { DeleteExpenseCommand } from './delete-expense.command';
 export class DeleteExpenseController {
   constructor(private readonly handler: DeleteExpenseHandler) { }
 
+  @Roles(...LAB_OWNER)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async delete(

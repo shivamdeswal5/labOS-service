@@ -5,12 +5,13 @@ import { GetTenantInvoicesQuery } from './get-tenant-invoices.query';
 describe('GetTenantInvoicesHandler', () => {
   let handler: GetTenantInvoicesHandler;
   let mockPaymentRepo: any;
+  const createDownloadUrl = vi.fn().mockResolvedValue('https://storage/signed-link');
 
   beforeEach(() => {
     mockPaymentRepo = {
       findInvoicesByLabId: vi.fn(),
     };
-    handler = new GetTenantInvoicesHandler(mockPaymentRepo);
+    handler = new GetTenantInvoicesHandler(mockPaymentRepo, { createDownloadUrl } as any);
   });
 
   it('should return mapped invoices with tax breakdown and payment details', async () => {
@@ -24,7 +25,7 @@ describe('GetTenantInvoicesHandler', () => {
         customerGstin: '07AAAAA0000A1Z5',
         billingPeriodStart: new Date('2026-10-14'),
         billingPeriodEnd: new Date('2026-11-14'),
-        pdfUrl: 'https://storage/inv-1.pdf',
+        pdfPath: 'lab-1/inv-1.pdf',
         status: 'PAID',
         createdAt: new Date('2026-10-14T10:00:00Z'),
         payment: {
@@ -45,7 +46,8 @@ describe('GetTenantInvoicesHandler', () => {
     expect(result[0].taxAmountInr).toBe(179.82);
     expect(result[0].paymentMethod).toBe('UPI');
     expect(result[0].providerPaymentId).toBe('pay_123456');
-    expect(result[0].pdfUrl).toBe('https://storage/inv-1.pdf');
+    expect(result[0].pdfUrl).toBe('https://storage/signed-link');
+    expect(createDownloadUrl).toHaveBeenCalledWith('subscription-invoices', 'lab-1/inv-1.pdf', 3600);
   });
 
   it('should return empty list when lab has no invoices', async () => {

@@ -1,41 +1,34 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  ForbiddenException,
-  Logger,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { AuthenticatedUser } from 'src/modules/shared/decorators/current-user.decorator';
 
+/**
+ * LabOS staff only (admin panel, cross-lab operations). Access is granted solely by the SUPER_ADMIN_EMAILS
+ * allowlist; with an empty allowlist nobody is a super admin (fail closed). Lab roles never grant it.
+ */
 @Injectable()
 export class SuperAdminGuard implements CanActivate {
   private readonly logger = new Logger(SuperAdminGuard.name);
+  private readonly superAdminEmails: ReadonlySet<string>;
+
+  constructor(configService: ConfigService) {
+    this.superAdminEmails = new Set(
+      (configService.get<string>('SUPER_ADMIN_EMAILS') ?? '')
+        .split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter((email) => email.length > 0),
+    );
+  }
 
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest();
-    const user = request.user;
+    const user: AuthenticatedUser | undefined = context.switchToHttp().getRequest().user;
+    const email = user?.email?.trim().toLowerCase();
 
-    if (!user || !user.email) {
-      this.logger.warn('SuperAdminGuard rejected: No authenticated user session');
-      throw new ForbiddenException('Super Admin privilege required: No authenticated user session');
-    }
-
-    const adminEmailsConfig = process.env.SUPER_ADMIN_EMAILS || '';
-    const adminEmails = adminEmailsConfig
-      .split(',')
-      .map((e) => e.trim().toLowerCase())
-      .filter((e) => e.length > 0);
-
-    const userEmail = user.email.toLowerCase();
-
-    // In local development/testing without SUPER_ADMIN_EMAILS set, default to any authenticated user if configured or check allowlist
-    const isAllowlisted = adminEmails.length > 0 && adminEmails.includes(userEmail);
-    const isSuperAdminRole = user.profile?.role === 'SUPER_ADMIN';
-
-    if (isAllowlisted || isSuperAdminRole) {
+    if (email && this.superAdminEmails.has(email)) {
       return true;
     }
 
-    this.logger.warn(`SuperAdminGuard rejected access attempt by: ${userEmail}`);
+    this.logger.warn(`Super admin access refused for ${email ?? 'an unauthenticated request'}`);
     throw new ForbiddenException('Super Admin privilege required to access this resource');
   }
 }

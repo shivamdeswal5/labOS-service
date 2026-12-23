@@ -1,10 +1,9 @@
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from 'nestjs-pino';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from 'src/modules/shared/filters/all-exception.filter';
+import { applyGlobalRequestHandling } from 'src/modules/shared/http/apply-global-request-handling';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -18,7 +17,7 @@ async function bootstrap() {
 
   app.use(helmet());
 
-  const corsOrigin = configService.get<string>('CORS_ORIGIN', '*');
+  const corsOrigin = configService.get<string>('CORS_ORIGIN') || 'http://localhost:3000';
   app.enableCors({
     origin: corsOrigin.includes(',') ? corsOrigin.split(',') : corsOrigin,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
@@ -28,14 +27,7 @@ async function bootstrap() {
   const prefix = configService.get<string>('API_PREFIX', 'api/v1');
   app.setGlobalPrefix(prefix);
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-    }),
-  );
-
-  app.useGlobalFilters(new AllExceptionsFilter());
+  applyGlobalRequestHandling(app);
 
   app.enableShutdownHooks();
 

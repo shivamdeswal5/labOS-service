@@ -12,7 +12,6 @@ import {
   PatientSmartSummary,
 } from 'src/modules/shared/infrastructure/ai/interfaces/ai-service.interface';
 import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/entity-not-found.exception';
-import { DomainForbiddenException } from 'src/modules/shared/domain/exceptions/domain-forbidden.exception';
 
 @Injectable()
 export class GetPatientSmartSummaryHandler {
@@ -28,12 +27,10 @@ export class GetPatientSmartSummaryHandler {
     const report = await this.reportRepository.findByShareToken(token);
 
     if (!report) {
-      throw new EntityNotFoundException('Report', token);
+      throw new EntityNotFoundException('Report');
     }
 
-    if (report.shareExpiresAt && report.shareExpiresAt < new Date()) {
-      throw new DomainForbiddenException('Report share link has expired');
-    }
+    report.ensureReadableByPatient(new Date());
 
     const panelNames: string[] = [];
     const allParameters: ParameterClinicalData[] = [];
@@ -48,23 +45,19 @@ export class GetPatientSmartSummaryHandler {
       }
     }
 
-    for (const rp of report.reportPanels || []) {
-      if (rp.panel) {
-        panelNames.push(rp.panel.name);
-        for (const section of rp.panel.sections || []) {
-          for (const param of section.parameters || []) {
-            const saved = savedValuesMap.get(param.id);
-            if (!saved || !saved.value) continue;
+    for (const panel of report.printedPanels()) {
+      panelNames.push(panel.name);
+      for (const param of panel.sections.flatMap((section) => section.parameters)) {
+        const saved = savedValuesMap.get(param.id);
+        if (!saved || !saved.value) continue;
 
-            allParameters.push({
-              parameterName: param.name,
-              value: saved.value,
-              unit: param.unit || null,
-              normalRange: typeof param.normalRange === 'string' ? param.normalRange : null,
-              isOutOfRange: saved.isOutOfRange,
-            });
-          }
-        }
+        allParameters.push({
+          parameterName: param.name,
+          value: saved.value,
+          unit: param.unit || null,
+          normalRange: typeof param.normalRange === 'string' ? param.normalRange : null,
+          isOutOfRange: saved.isOutOfRange,
+        });
       }
     }
 

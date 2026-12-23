@@ -91,13 +91,13 @@ describe('ReconcileStalePaymentsHandler', () => {
         id: 'inv-missing-1',
         labId: 'lab-1',
         invoiceNumber: 'PATHIQ-INV-2026-100001',
-        pdfUrl: null,
+        pdfPath: null,
       },
       {
         id: 'inv-missing-2',
         labId: 'lab-2',
         invoiceNumber: 'PATHIQ-INV-2026-100002',
-        pdfUrl: null,
+        pdfPath: null,
       },
     ]);
 

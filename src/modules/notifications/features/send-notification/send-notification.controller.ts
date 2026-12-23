@@ -1,4 +1,6 @@
 import { Controller, Post, Body } from '@nestjs/common';
+import { CLINICAL_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -11,6 +13,7 @@ import { SendNotificationDto } from './send-notification.dto';
 export class SendNotificationController {
   constructor(private readonly handler: SendNotificationHandler) {}
 
+  @Roles(...CLINICAL_STAFF)
   @Post('send')
   async send(
     @CurrentUser() user: AuthenticatedUser,

@@ -1,4 +1,6 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { getRequiredConfig } from 'src/modules/shared/config/required-config';
 import {
   ILabRepository,
   LAB_REPOSITORY_TOKEN,
@@ -20,6 +22,7 @@ export class AdminImpersonateTenantHandler {
   private readonly logger = new Logger(AdminImpersonateTenantHandler.name);
 
   constructor(
+    private readonly configService: ConfigService,
     @Inject(LAB_REPOSITORY_TOKEN)
     private readonly labRepo: ILabRepository,
     private readonly supabaseService: SupabaseService,
@@ -64,7 +67,7 @@ export class AdminImpersonateTenantHandler {
       );
     }
 
-    const appBaseUrl = process.env.APP_URL || 'http://localhost:3000';
+    const appBaseUrl = getRequiredConfig(this.configService, 'APP_PUBLIC_URL');
     const hashedToken = linkResult.data.properties.hashed_token;
     const cleanCallbackUrl = hashedToken
       ? `${appBaseUrl}/auth/callback?token_hash=${hashedToken}&type=magiclink&support=true&lab_name=${encodeURIComponent(lab.name)}`

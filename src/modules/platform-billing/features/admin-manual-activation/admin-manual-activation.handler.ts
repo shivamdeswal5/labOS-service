@@ -55,9 +55,11 @@ export class AdminManualActivationHandler {
     const { dto, adminEmail } = command;
     const cleanUtr = dto.utrNumber.trim();
 
-    // 1. Anti-Fraud & Double-Spending Guard: Verify UTR uniqueness
+    // 1. A reference can be credited once. The lab's own transfer still waiting for this check is what we approve here.
     const existingPayment = await this.paymentRepo.findByPaymentId(cleanUtr);
-    if (existingPayment) {
+    const submittedPayment =
+      existingPayment?.labId === dto.labId && existingPayment.status === PaymentStatusEnum.PENDING ? existingPayment : null;
+    if (existingPayment && !submittedPayment) {
       this.logger.warn(
         `Manual activation rejected: UTR ${cleanUtr} was already credited to payment ${existingPayment.id}`,
       );
@@ -70,17 +72,29 @@ export class AdminManualActivationHandler {
       throw new PlanNotFoundException(dto.planSlug);
     }
 
-    const amountInPaise =
-      dto.billingCycle === BillingCycleEnum.YEARLY
-        ? plan.yearlyPriceInr * 100
-        : plan.monthlyPriceInr * 100;
+    // The price the lab was shown when it ordered, unless a different plan is being activated.
+    const orderedDetails = submittedPayment?.paymentDetails;
+    const isAsOrdered = orderedDetails?.planSlug === dto.planSlug && orderedDetails?.billingCycle === dto.billingCycle;
+    const listPriceInPaise =
+      (dto.billingCycle === BillingCycleEnum.YEARLY ? plan.yearlyPriceInr : plan.monthlyPriceInr) * 100;
+    const amountInPaise = submittedPayment && isAsOrdered ? submittedPayment.amountInPaise : listPriceInPaise;
 
     const now = new Date();
     const durationDays = dto.billingCycle === BillingCycleEnum.YEARLY ? 365 : 30;
-    const periodEnd = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
     // 3. Atomically update or initialize tenant subscription
     let subscription = await this.subscriptionRepo.findWithLock(dto.labId);
+
+    // Paying early for the same plan adds to the days already paid for, as online renewals do.
+    const paidUntil = subscription?.currentPeriodEnd ? new Date(subscription.currentPeriodEnd) : null;
+    const isEarlyRenewal =
+      subscription?.status === SubscriptionStatusEnum.ACTIVE &&
+      subscription.planId === plan.id &&
+      subscription.billingCycle === dto.billingCycle &&
+      paidUntil !== null &&
+      paidUntil > now;
+    const periodStart = isEarlyRenewal && paidUntil ? paidUntil : now;
+    const periodEnd = new Date(periodStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
     if (!subscription) {
       subscription = this.subscriptionRepo.create({
         labId: dto.labId,
@@ -89,7 +103,7 @@ export class AdminManualActivationHandler {
         billingCycle: dto.billingCycle,
         trialStart: now,
         trialEnd: now,
-        currentPeriodStart: now,
+        currentPeriodStart: periodStart,
         currentPeriodEnd: periodEnd,
         gracePeriodEnd: null,
       });
@@ -97,28 +111,36 @@ export class AdminManualActivationHandler {
       subscription.planId = plan.id;
       subscription.status = SubscriptionStatusEnum.ACTIVE;
       subscription.billingCycle = dto.billingCycle;
-      subscription.currentPeriodStart = now;
+      subscription.currentPeriodStart = periodStart;
       subscription.currentPeriodEnd = periodEnd;
       subscription.gracePeriodEnd = null;
+      subscription.scheduledPlanId = null;
+      subscription.scheduledBillingCycle = null;
+      subscription.scheduledAt = null;
     }
     subscription = await this.subscriptionRepo.save(subscription);
 
-    // 4. Create immutable platform payment record with UTR
-    const payment = this.paymentRepo.create({
+    // 4. Settle the lab's submitted transfer, or record one it reported to us directly
+    const payment = submittedPayment ?? this.paymentRepo.create({ providerOrderId: `manual_${Date.now()}` });
+    Object.assign(payment, {
       labId: dto.labId,
       subscriptionId: subscription.id,
       provider: PaymentProviderEnum.MANUAL,
       providerPaymentId: cleanUtr,
-      providerOrderId: `manual_${Date.now()}`,
       amountInPaise,
       currency: 'INR',
       status: PaymentStatusEnum.SUCCESS,
       paymentMethod: 'MANUAL_UTR',
       paymentDetails: {
+        ...orderedDetails,
+        planSlug: plan.slug,
+        billingCycle: dto.billingCycle,
+        offlineStatus: 'VERIFIED',
         utr: cleanUtr,
         approvedBy: adminEmail,
         approvedAt: now.toISOString(),
-        notes: dto.notes || 'Verified offline via Super Admin',
+        // The lab's own remark stays in `notes`.
+        approvalNotes: dto.notes ?? null,
       },
     });
     const savedPayment = await this.paymentRepo.save(payment);
@@ -133,7 +155,7 @@ export class AdminManualActivationHandler {
       amountInr: subtotal,
       subtotalInr: subtotal,
       taxAmountInr: 0,
-      billingPeriodStart: now,
+      billingPeriodStart: periodStart,
       billingPeriodEnd: periodEnd,
       status: 'PAID',
     });

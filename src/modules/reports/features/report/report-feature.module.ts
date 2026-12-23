@@ -12,6 +12,7 @@ import { GetReportPdfModule } from './get-report-pdf/get-report-pdf.module';
 import { GetSharedReportPdfModule } from './get-shared-report-pdf/get-shared-report-pdf.module';
 import { GenerateClinicalRemarksModule } from './generate-clinical-remarks/generate-clinical-remarks.module';
 import { GetPatientSmartSummaryModule } from './get-patient-smart-summary/get-patient-smart-summary.module';
+import { RenewShareLinkModule } from './renew-share-link/renew-share-link.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { GetPatientSmartSummaryModule } from './get-patient-smart-summary/get-pa
     EnterResultsModule,
     FinalizeReportModule,
     AmendReportModule,
+    RenewShareLinkModule,
     DeleteReportModule,
     GetSharedReportModule,
     GetReportPdfModule,

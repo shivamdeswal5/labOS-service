@@ -1,22 +1,15 @@
-import {
-  IsIn,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
 
 export class AddMemberDto {
-  @IsUUID('4', { message: 'User ID must be a valid UUID from Supabase Auth' })
-  @IsNotEmpty({ message: 'User ID is required' })
-  userId: string;
+  @IsEmail({}, { message: 'Enter a valid email address' })
+  @MaxLength(254)
+  email: string;
 
   @IsString()
   @IsNotEmpty({ message: 'Full name is required' })
   @MinLength(2)
+  @MaxLength(100)
   fullName: string;
 
   @IsIn([RoleEnum.TECHNICIAN, RoleEnum.PATHOLOGIST, RoleEnum.PHLEBOTOMIST], {
@@ -28,4 +21,9 @@ export class AddMemberDto {
   @IsString()
   @MaxLength(100)
   qualification?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  councilRegistrationNumber?: string | null;
 }

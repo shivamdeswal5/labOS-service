@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GetSharedReportPdfQuery } from './get-shared-report-pdf.query';
 import {
@@ -10,17 +10,17 @@ import {
   LAB_REPOSITORY_TOKEN,
 } from 'src/modules/labs/domain/lab/interfaces/lab.repository.interface';
 import {
-  IProfileRepository,
-  PROFILE_REPOSITORY_TOKEN,
-} from 'src/modules/labs/domain/profile/interfaces/profile.repository.interface';
-import {
   IDoctorRepository,
   DOCTOR_REPOSITORY_TOKEN,
 } from 'src/modules/referrals/domain/doctor/interfaces/doctor-repository.interface';
+import {
+  IOutsourcedTestRepository,
+  OUTSOURCED_TEST_REPOSITORY_TOKEN,
+} from 'src/modules/referrals/domain/outsourced/interfaces/outsourced-test-repository.interface';
 import { ReportPdfGeneratorService } from 'src/modules/reports/infrastructure/pdf/report-pdf-generator.service';
 import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/entity-not-found.exception';
-import { DomainForbiddenException } from 'src/modules/shared/domain/exceptions/domain-forbidden.exception';
-import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
+import { buildPublicReportUrl } from 'src/modules/reports/domain/report/public-report-url';
+import { getRequiredConfig } from 'src/modules/shared/config/required-config';
 import { GeneratedPdfResult } from '../get-report-pdf/get-report-pdf.handler';
 
 @Injectable()
@@ -30,13 +30,12 @@ export class GetSharedReportPdfHandler {
     private readonly reportRepository: IReportRepository,
     @Inject(LAB_REPOSITORY_TOKEN)
     private readonly labRepository: ILabRepository,
-    @Inject(PROFILE_REPOSITORY_TOKEN)
-    private readonly profileRepository: IProfileRepository,
-    @Optional()
     @Inject(DOCTOR_REPOSITORY_TOKEN)
-    private readonly doctorRepository?: IDoctorRepository,
-    private readonly pdfGenerator?: ReportPdfGeneratorService,
-    private readonly configService?: ConfigService,
+    private readonly doctorRepository: IDoctorRepository,
+    @Inject(OUTSOURCED_TEST_REPOSITORY_TOKEN)
+    private readonly outsourcedTestRepository: IOutsourcedTestRepository,
+    private readonly pdfGenerator: ReportPdfGeneratorService,
+    private readonly configService: ConfigService,
   ) {}
 
   async execute(query: GetSharedReportPdfQuery): Promise<GeneratedPdfResult> {
@@ -44,12 +43,10 @@ export class GetSharedReportPdfHandler {
 
     const report = await this.reportRepository.findByShareToken(token);
     if (!report) {
-      throw new EntityNotFoundException('Report', token);
+      throw new EntityNotFoundException('Report');
     }
 
-    if (report.shareExpiresAt && report.shareExpiresAt < new Date()) {
-      throw new DomainForbiddenException('Report share link has expired');
-    }
+    report.ensureReadableByPatient(new Date());
 
     const lab = await this.labRepository.findById(report.labId);
     if (!lab) {
@@ -57,30 +54,27 @@ export class GetSharedReportPdfHandler {
     }
 
     let referringDoctor = null;
-    if (report.refByDoctorId && this.doctorRepository) {
+    if (report.refByDoctorId) {
       referringDoctor = await this.doctorRepository.findById(
         report.refByDoctorId,
         report.labId,
       );
     }
 
-    const profiles = await this.profileRepository.findByLabId(report.labId);
-    const pathologist =
-      profiles.find((p) => p.role === RoleEnum.PATHOLOGIST) ||
-      profiles.find((p) => p.role === RoleEnum.OWNER) ||
-      null;
-
-    const publicAppUrl = this.configService?.get<string>(
-      'APP_PUBLIC_URL',
-      'https://labos.app',
+    // Only the person who actually signed; unsigned (draft) and legacy reports print no signer.
+    const pathologist = report.signer ?? null;
+    const publicReportUrl = buildPublicReportUrl(
+      getRequiredConfig(this.configService, 'APP_PUBLIC_URL'),
+      report.shareToken,
     );
 
-    const buffer = await this.pdfGenerator!.generatePdf({
+    const buffer = await this.pdfGenerator.generatePdf({
       report,
       lab,
       pathologist,
       referringDoctor,
-      publicAppUrl,
+      outsourcedTests: await this.outsourcedTestRepository.findPrintable(report.labId, report.id),
+      publicReportUrl,
     });
 
     return {

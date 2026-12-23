@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { validateEnvironment } from 'src/modules/shared/config/validate-environment';
 import { DatabaseModule } from 'src/modules/shared/infrastructure/database/database.module';
 import { SupabaseModule } from 'src/modules/shared/infrastructure/supabase/supabase.module';
 import { LoggingModule } from 'src/modules/shared/infrastructure/logging/pino-logger.module';
@@ -24,6 +25,7 @@ import { PlatformBillingModule } from './modules/platform-billing/platform-billi
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
+      validate: validateEnvironment,
     }),
 
     EventEmitterModule.forRoot(),

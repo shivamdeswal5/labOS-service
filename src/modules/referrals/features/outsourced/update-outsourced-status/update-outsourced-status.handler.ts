@@ -5,6 +5,7 @@ import {
   IOutsourcedTestRepository,
   OUTSOURCED_TEST_REPOSITORY_TOKEN,
 } from 'src/modules/referrals/domain/outsourced/interfaces/outsourced-test-repository.interface';
+import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
 import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/entity-not-found.exception';
 import { OutsourcedTestStatusEnum } from 'src/modules/referrals/domain/outsourced/enums/outsourced-test-status.enum';
 
@@ -23,7 +24,13 @@ export class UpdateOutsourcedStatusHandler {
       throw new EntityNotFoundException('OutsourcedTest', testId);
     }
 
+    if (dto.status === OutsourcedTestStatusEnum.RECEIVED && !(dto.resultSummary ?? test.resultSummary)?.trim()) {
+      throw new DomainValidationException('Enter the referral laboratory\'s result before marking it received');
+    }
+
     test.status = dto.status;
+    if (dto.resultSummary !== undefined) test.resultSummary = dto.resultSummary.trim();
+    if (dto.referenceLabReportId !== undefined) test.referenceLabReportId = dto.referenceLabReportId.trim() || null;
     if (dto.cost !== undefined) test.cost = dto.cost;
     if (dto.notes !== undefined) test.notes = dto.notes;
 

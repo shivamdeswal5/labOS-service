@@ -9,7 +9,9 @@ import { Lab } from 'src/modules/labs/domain/lab/lab.entity';
 import { Profile } from 'src/modules/labs/domain/profile/profile.entity';
 import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
 import { SexEnum } from 'src/modules/shared/domain/enums/sex.enum';
+import type { PrintedPanel } from 'src/modules/reports/domain/report/printed-panel';
 import { NormalRangeTypeEnum } from 'src/modules/panels/domain/panel/enums/normal-range-type.enum';
+import { ReportStatusEnum } from '../../domain/report/enums/report-status.enum';
 
 function createFixtureLab(printSettings?: Record<string, unknown> | null): Lab {
   const lab = new Lab();
@@ -77,6 +79,7 @@ function createFixtureReport(): { report: Report; pathologist: Profile } {
   report.reportNumber = 'REP-2026-00100';
   report.shareToken = 'tok_secure_random_verification_1234567890';
   report.sampleCollectedAt = new Date('2026-09-08T07:30:00Z');
+  report.status = ReportStatusEnum.FINALIZED;
   report.finalizedAt = new Date('2026-09-08T11:00:00Z');
   report.remarks = 'Mild fasting hyperglycemia noted. Advised HbA1c correlation.';
   report.values = [val1, val2];
@@ -161,7 +164,7 @@ describe('ReportPdfGeneratorService', () => {
         labId: 'lab-1',
         name: 'Dr. A. K. Verma',
       } as any,
-      publicAppUrl: 'https://test.labos.app',
+      publicReportUrl: 'https://app.example.com/v/token',
     });
 
     expect(buffer).toBeDefined();
@@ -170,7 +173,7 @@ describe('ReportPdfGeneratorService', () => {
     expect(buffer.subarray(0, 7).toString('ascii')).toMatch(/^%PDF-1\./);
   });
 
-  it('suppresses digital header artwork when PREPRINTED_HEADER is enabled', async () => {
+  it('carries the lab header also for a lab that prints on its own paper', async () => {
     const labPlain = createFixtureLab({ stationeryType: 'PLAIN' });
     const labPreprinted = createFixtureLab({
       stationeryType: 'PREPRINTED_HEADER',
@@ -179,22 +182,21 @@ describe('ReportPdfGeneratorService', () => {
     const { report, pathologist } = createFixtureReport();
 
     const plainText = extractPdfAsciiText(
-      await service.generatePdf({ report, lab: labPlain, pathologist, compress: false }),
+      await service.generatePdf({ report, lab: labPlain, pathologist, publicReportUrl: 'https://app.example.com/v/token', compress: false }),
     );
     const preprintedText = extractPdfAsciiText(
-      await service.generatePdf({ report, lab: labPreprinted, pathologist, compress: false }),
+      await service.generatePdf({ report, lab: labPreprinted, pathologist, publicReportUrl: 'https://app.example.com/v/token', compress: false }),
     );
 
-    expect(plainText).toContain('NABL / ISO 15189 COMPLIANT CLINICAL REPORTING');
+    expect(plainText).toContain('Excellence in Pathology');
     expect(plainText).toContain('Custom Station Legal Footer Disclaimer');
 
-    expect(preprintedText).not.toContain('NABL / ISO 15189 COMPLIANT CLINICAL REPORTING');
-    expect(preprintedText).not.toContain('Excellence in Pathology');
+    expect(preprintedText).toContain('Excellence in Pathology');
     expect(preprintedText).toContain('Custom Station Legal Footer Disclaimer');
     expect(preprintedText).toContain('Hemoglobin');
   });
 
-  it('suppresses both header and footer note when PREPRINTED_HEADER_AND_FOOTER is configured', async () => {
+  it('carries the footer note also for a lab with a printed footer', async () => {
     const labBoth = createFixtureLab({
       stationeryType: 'PREPRINTED_HEADER_AND_FOOTER',
       headerMarginMm: 48,
@@ -203,12 +205,115 @@ describe('ReportPdfGeneratorService', () => {
     const { report, pathologist } = createFixtureReport();
 
     const pdfText = extractPdfAsciiText(
-      await service.generatePdf({ report, lab: labBoth, pathologist, compress: false }),
+      await service.generatePdf({ report, lab: labBoth, pathologist, publicReportUrl: 'https://app.example.com/v/token', compress: false }),
     );
 
-    expect(pdfText).not.toContain('NABL / ISO 15189 COMPLIANT CLINICAL REPORTING');
-    expect(pdfText).not.toContain('Custom Station Legal Footer Disclaimer');
+    expect(pdfText).toContain('Custom Station Legal Footer Disclaimer');
     expect(pdfText).toContain('Hemoglobin');
     expect(pdfText).toContain('Digitally Verified & Authorized');
+  });
+
+  describe('prints only real data on a medical report', () => {
+    const url = 'https://app.example.com/v/token';
+
+    it('prints every ordered test under its own panel, and "-" for a test without a result', async () => {
+      const { report, pathologist } = createFixtureReport();
+      const [haemoglobin, sugar] = report.values.map(({ parameter }) => parameter);
+      const toPanel = (id: string, name: string, parameter: PanelParameter) =>
+        ({ id, name, category: null, specimenType: null, sections: [{ id: `${id}-s`, name: 'Main', sortOrder: 1, parameters: [parameter] }] }) as unknown as PrintedPanel;
+      report.signedPanels = [toPanel('blood', 'Blood count', haemoglobin), toPanel('sugar', 'Sugar', sugar)];
+      report.values = report.values.filter(({ parameterId }) => parameterId === haemoglobin.id);
+
+      const text = extractPdfAsciiText(await service.generatePdf({ report, lab: createFixtureLab(), pathologist, publicReportUrl: url, compress: false }));
+
+      expect(text.split('Hemoglobin14.5Normal')).toHaveLength(2);
+      expect(text).toContain('SUGARFasting Blood Sugar--mg/dL70 - 100');
+    });
+
+    it('says Normal only for a result that was compared with a range', async () => {
+      const { report, pathologist } = createFixtureReport();
+      const generate = async () =>
+        extractPdfAsciiText(await service.generatePdf({ report, lab: createFixtureLab(), pathologist, publicReportUrl: url, compress: false }));
+      expect(await generate()).toContain('14.5Normal');
+
+      report.values[0].value = 'haemolysed';
+      const text = await generate();
+      expect(text).toContain('haemolysed-');
+      expect(text).not.toContain('Normal');
+    });
+
+    it.each([
+      ['145', 'HIGH'],
+      ['60', 'LOW'],
+      ['30', 'CRITICAL LOW'],
+      ['450', 'CRITICAL HIGH'],
+    ])('prints in which direction a result of %s is abnormal: %s', async (value, flag) => {
+      const { report, pathologist } = createFixtureReport();
+      const [, sugar] = report.values;
+      sugar.value = value;
+      sugar.parameter.normalRange = { type: NormalRangeTypeEnum.NUMERIC, min: 70, max: 100, panicLow: 40, panicHigh: 400 };
+
+      const text = extractPdfAsciiText(await service.generatePdf({ report, lab: createFixtureLab(), pathologist, publicReportUrl: url, compress: false }));
+      expect(text).toContain(`Fasting Blood Sugar${value}${flag}mg/dL`);
+    });
+
+    it('never claims NABL/ISO accreditation the lab has not recorded', async () => {
+      const { report, pathologist } = createFixtureReport();
+      const text = extractPdfAsciiText(
+        await service.generatePdf({ report, lab: createFixtureLab(), pathologist, publicReportUrl: url, compress: false }),
+      );
+      expect(text).not.toContain('NABL');
+      expect(text).not.toContain('ISO 15189');
+    });
+
+    it('prints no invented signatory or qualification when none is recorded', async () => {
+      const { report } = createFixtureReport();
+      const text = extractPdfAsciiText(
+        await service.generatePdf({ report, lab: createFixtureLab(), pathologist: null, publicReportUrl: url, compress: false }),
+      );
+      expect(text).not.toContain('Consultant Pathologist');
+      expect(text).not.toContain('M.D. (Pathology), DCP');
+    });
+
+    it('prints the real signer name and omits a missing qualification', async () => {
+      const { report, pathologist } = createFixtureReport();
+      pathologist.fullName = 'Anita Sharma';
+      pathologist.qualification = null;
+      const text = extractPdfAsciiText(
+        await service.generatePdf({ report, lab: createFixtureLab(), pathologist, publicReportUrl: url, compress: false }),
+      );
+      expect(text).toContain('Anita Sharma');
+      expect(text).not.toContain('M.D.');
+    });
+
+    it("prints the signer's council registration number next to the qualification", async () => {
+      const { report, pathologist } = createFixtureReport();
+      pathologist.councilRegistrationNumber = 'DMC/R/12345';
+      const text = extractPdfAsciiText(
+        await service.generatePdf({ report, lab: createFixtureLab(), pathologist, publicReportUrl: url, compress: false }),
+      );
+      expect(text).toContain('Reg. No. DMC/R/12345');
+    });
+
+    it('labels a draft report as not yet verified', async () => {
+      const { report, pathologist } = createFixtureReport();
+      report.status = ReportStatusEnum.DRAFT;
+      const text = extractPdfAsciiText(
+        await service.generatePdf({ report, lab: createFixtureLab(), pathologist, publicReportUrl: url, compress: false }),
+      );
+      expect(text).toContain('DRAFT - Not yet verified');
+      expect(text).not.toContain('Digitally Verified & Authorized');
+    });
+
+    it('omits contact details the lab has not entered instead of printing placeholders', async () => {
+      const { report, pathologist } = createFixtureReport();
+      const lab = createFixtureLab();
+      lab.phoneNumbers = [];
+      const text = extractPdfAsciiText(
+        await service.generatePdf({ report, lab, pathologist, publicReportUrl: url, compress: false }),
+      );
+      expect(text).toContain('123 Civil Lines, New Delhi');
+      expect(text).not.toContain('Helpdesk');
+    });
   });
 });

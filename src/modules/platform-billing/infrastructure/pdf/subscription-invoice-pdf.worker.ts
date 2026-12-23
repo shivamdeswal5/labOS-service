@@ -11,8 +11,10 @@ import {
   ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY_TOKEN,
 } from '../../domain/subscription/interfaces/subscription-repository.interface';
+import { ILabRepository, LAB_REPOSITORY_TOKEN } from 'src/modules/labs/domain/lab/interfaces/lab.repository.interface';
 import { SubscriptionInvoicePdfGeneratorService } from './subscription-invoice-pdf-generator.service';
 import { SupabaseService } from 'src/modules/shared/infrastructure/supabase/supabase.service';
+import { SUBSCRIPTION_INVOICE_BUCKET, subscriptionInvoicePath } from './subscription-invoice-storage';
 
 export interface SubscriptionInvoicePdfJobData {
   invoiceId: string;
@@ -29,6 +31,8 @@ export class SubscriptionInvoicePdfWorker implements OnModuleInit {
     private readonly paymentRepo: IPaymentRepository,
     @Inject(SUBSCRIPTION_REPOSITORY_TOKEN)
     private readonly subRepo: ISubscriptionRepository,
+    @Inject(LAB_REPOSITORY_TOKEN)
+    private readonly labRepo: ILabRepository,
     private readonly generator: SubscriptionInvoicePdfGeneratorService,
     private readonly supabaseService: SupabaseService,
   ) {}
@@ -51,29 +55,29 @@ export class SubscriptionInvoicePdfWorker implements OnModuleInit {
 
           const subscription = await this.subRepo.findByLabId(data.labId);
 
+          const lab = await this.labRepo.findById(data.labId);
+          if (!lab || !subscription?.plan) {
+            // A tax invoice must name the real customer and plan, so fail (and retry) rather than print a guess.
+            throw new Error(`Lab or plan not found for invoice ${data.invoiceId}`);
+          }
+
           const pdfBuffer = await this.generator.generatePdf({
             invoice,
-            planName: subscription?.plan?.name || 'Growth Tier',
-            billingCycle: subscription?.billingCycle || 'MONTHLY',
+            labName: lab.name,
+            labAddress: lab.address,
+            planName: subscription.plan.name,
+            billingCycle: subscription.billingCycle,
           });
 
-          // Upload to Supabase Storage
-          try {
-            const bucket = 'lab-assets';
-            const filePath = `invoices/${invoice.invoiceNumber}.pdf`;
-            const publicUrl = await this.supabaseService.uploadFile(
-              bucket,
-              filePath,
-              pdfBuffer,
-              'application/pdf',
-            );
-
-            invoice.pdfUrl = publicUrl;
-            await this.paymentRepo.saveInvoice(invoice);
-            this.logger.log(`[pg-boss] Invoice PDF uploaded to storage: ${publicUrl}`);
-          } catch (uploadErr: any) {
-            this.logger.warn(`[pg-boss] Storage upload skipped/failed: ${uploadErr.message}`);
-          }
+          const pdfPath = subscriptionInvoicePath(invoice.labId, invoice.invoiceNumber);
+          await this.supabaseService.uploadPrivateFile(
+            SUBSCRIPTION_INVOICE_BUCKET,
+            pdfPath,
+            pdfBuffer,
+            'application/pdf',
+          );
+          invoice.pdfPath = pdfPath;
+          await this.paymentRepo.saveInvoice(invoice);
 
           const duration = Date.now() - start;
           this.logger.log(

@@ -1,4 +1,6 @@
 import { Controller, Get, Query, Req, BadRequestException } from '@nestjs/common';
+import { LAB_OWNER } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import { PreviewSubscriptionTransitionHandler } from './preview-subscription-transition.handler';
 import { PreviewSubscriptionTransitionQuery } from './preview-subscription-transition.query';
 import { PreviewSubscriptionTransitionDto } from './preview-subscription-transition.dto';
@@ -7,6 +9,7 @@ import { PreviewSubscriptionTransitionDto } from './preview-subscription-transit
 export class PreviewSubscriptionTransitionController {
   constructor(private readonly handler: PreviewSubscriptionTransitionHandler) {}
 
+  @Roles(...LAB_OWNER)
   @Get()
   async previewTransition(
     @Req() req: any,

@@ -9,17 +9,22 @@ async function runSeed() {
   try {
     logger.log('Initializing database connection for seeding...');
     await AppDataSource.initialize();
-    const targetModule = process.env.SEED_MODULE || 'all';
+    // Default is reference data only. The pilot seed writes demo patients and reports into a lab
+    // account, so it must be asked for explicitly and never run against production.
+    const targetModule = process.env.SEED_MODULE || 'panels';
     logger.log(`Target seeder module: ${targetModule}`);
 
-    if (targetModule === 'all' || targetModule === 'panels') {
+    if (targetModule === 'panels') {
       logger.log('Seeding clinical panel templates...');
       await seedDefaultPanelTemplates(AppDataSource);
       logger.log('Clinical panel templates seeded successfully.');
     }
 
-    if (targetModule === 'all' || targetModule === 'pilot') {
-      logger.log("Seeding Dr. Deswal's pilot diagnostic lab...");
+    if (targetModule === 'pilot') {
+      if (process.env.NODE_ENV !== 'development') {
+        throw new Error('The pilot demo seed only runs with NODE_ENV=development (it inserts demo patients).');
+      }
+      logger.log('Seeding the pilot demo lab with demo patients and reports...');
       await seedPilotTenant(AppDataSource);
       logger.log("Pilot tenant seeded successfully.");
     }

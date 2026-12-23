@@ -1,4 +1,6 @@
 import { Controller, Post, Body } from '@nestjs/common';
+import { FRONT_DESK_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -11,6 +13,7 @@ import { CreateCollectionDto } from './create-collection.dto';
 export class CreateCollectionController {
   constructor(private readonly handler: CreateCollectionHandler) {}
 
+  @Roles(...FRONT_DESK_STAFF)
   @Post()
   async create(
     @CurrentUser() user: AuthenticatedUser,

@@ -9,6 +9,7 @@ import { AdminGetTenantsModule } from './features/admin-get-tenants/admin-get-te
 import { AdminManualActivationModule } from './features/admin-manual-activation/admin-manual-activation.module';
 import { AdminGetPaymentsModule } from './features/admin-get-payments/admin-get-payments.module';
 import { AdminCreateTenantModule } from './features/admin-create-tenant/admin-create-tenant.module';
+import { AdminCreateOwnerLinkModule } from './features/admin-create-owner-link/admin-create-owner-link.module';
 import { AdminExtendTrialModule } from './features/admin-extend-trial/admin-extend-trial.module';
 import { AdminToggleTenantStatusModule } from './features/admin-toggle-tenant-status/admin-toggle-tenant-status.module';
 import { AdminGetPlansModule } from './features/admin-get-plans/admin-get-plans.module';
@@ -25,6 +26,7 @@ import { SubscriptionInvoicePdfGeneratorService } from './infrastructure/pdf/sub
 import { SubscriptionInvoicePdfWorker } from './infrastructure/pdf/subscription-invoice-pdf.worker';
 import { QueueModule } from '../shared/infrastructure/queue/queue.module';
 import { SupabaseModule } from '../shared/infrastructure/supabase/supabase.module';
+import { LabsDatabaseModule } from 'src/modules/labs/infrastructure/database/labs-database.module';
 import { WebsocketsModule } from '../websockets/websockets.module';
 import { PaymentReconciliationCron } from './infrastructure/cron/payment-reconciliation.cron';
 import { SubscriptionLifecycleCron } from './infrastructure/cron/subscription-lifecycle.cron';
@@ -33,6 +35,7 @@ import { SubscriptionIntakeGuard } from './guards/subscription-intake.guard';
 
 @Module({
   imports: [
+    LabsDatabaseModule,
     PlatformBillingDatabaseModule,
     WebsocketsModule,
     QueueModule,
@@ -46,6 +49,7 @@ import { SubscriptionIntakeGuard } from './guards/subscription-intake.guard';
     AdminManualActivationModule,
     AdminGetPaymentsModule,
     AdminCreateTenantModule,
+    AdminCreateOwnerLinkModule,
     AdminExtendTrialModule,
     AdminToggleTenantStatusModule,
     AdminGetPlansModule,

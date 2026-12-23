@@ -4,6 +4,7 @@ import {
   IsUUID,
   IsOptional,
   IsNumber,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -28,4 +29,14 @@ export class CreateOutsourcedTestDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  courierName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  courierTrackingNumber?: string;
 }

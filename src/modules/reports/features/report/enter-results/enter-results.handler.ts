@@ -46,13 +46,10 @@ export class EnterResultsHandler {
 
       const newValues: ReportValue[] = [];
       for (const v of dto.values) {
-        const parameter = report.reportPanels
-          ?.flatMap((rp) => rp.panel?.sections ?? [])
-          .flatMap((s) => s.parameters ?? [])
-          .find((p) => p.id === v.parameterId);
+        const parameter = report.parameterOf(v.parameterId);
 
         const isOutOfRange = NormalRange.isOutOfRange(
-          parameter?.normalRange ?? null,
+          parameter.normalRange,
           v.value,
           patient?.sex,
         );

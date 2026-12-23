@@ -92,7 +92,7 @@ export class PaymentRepository implements IPaymentRepository {
   async findInvoicesMissingPdf(olderThan: Date, newerThan: Date): Promise<SubscriptionInvoice[]> {
     return this.invoiceRepo
       .createQueryBuilder('inv')
-      .where('inv.pdf_url IS NULL')
+      .where('inv.pdf_path IS NULL')
       .andWhere('inv.created_at < :olderThan', { olderThan })
       .andWhere('inv.created_at > :newerThan', { newerThan })
       .orderBy('inv.created_at', 'ASC')

@@ -15,6 +15,10 @@ export class SeedTemplatesHandler {
 
   async execute(command: SeedTemplatesCommand): Promise<TestPanel[]> {
     const { labId, dto } = command;
-    return this.templateRepository.seedTemplatesForLab(labId, dto.templateIds);
+    return this.templateRepository.seedTemplatesForLab(
+      labId,
+      dto.templateIds,
+      new Map(dto.prices?.map(({ templateId, price }) => [templateId, price])),
+    );
   }
 }

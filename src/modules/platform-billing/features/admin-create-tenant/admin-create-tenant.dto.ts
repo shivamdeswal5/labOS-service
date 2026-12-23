@@ -36,11 +36,6 @@ export class AdminCreateTenantDto {
   @IsNotEmpty()
   ownerEmail: string;
 
-  @IsString()
-  @IsOptional()
-  @MinLength(6, { message: 'Password must be at least 6 characters' })
-  ownerPassword?: string;
-
   @IsEnum(PlanSlugEnum)
   @IsNotEmpty()
   planSlug: PlanSlugEnum;

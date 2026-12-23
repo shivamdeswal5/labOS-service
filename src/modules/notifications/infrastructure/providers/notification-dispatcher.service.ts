@@ -5,9 +5,9 @@ import {
   SendNotificationPayload,
   SendNotificationResult,
 } from './interfaces/notification-provider.interface';
-import { MockNotificationProvider } from './mock-notification.provider';
 import { WhatsAppCloudProvider } from './whatsapp-cloud.provider';
 
+/** Sends through the provider named in NOTIFICATION_PROVIDER ("whatsapp_cloud"), or refuses when none is set. */
 @Injectable()
 export class NotificationDispatcherService implements INotificationProvider {
   private readonly logger = new Logger(NotificationDispatcherService.name);
@@ -15,27 +15,27 @@ export class NotificationDispatcherService implements INotificationProvider {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly mockProvider: MockNotificationProvider,
     private readonly whatsAppCloudProvider: WhatsAppCloudProvider,
   ) {}
 
-  async send(payload: SendNotificationPayload): Promise<SendNotificationResult> {
-    const configuredProvider = this.configService.get<string>(
-      'NOTIFICATION_PROVIDER',
-      'mock',
-    );
+  isConfigured(): boolean {
+    return this.configService.get<string>('NOTIFICATION_PROVIDER') === 'whatsapp_cloud';
+  }
 
-    if (configuredProvider === 'whatsapp_cloud') {
-      const result = await this.whatsAppCloudProvider.send(payload);
-      if (!result.success) {
-        this.logger.warn(
-          `Primary WhatsApp provider failed: ${result.error}. Falling back to mock provider for logging.`,
-        );
-        return this.mockProvider.send(payload);
-      }
-      return result;
+  async send(payload: SendNotificationPayload): Promise<SendNotificationResult> {
+    if (!this.isConfigured()) {
+      return {
+        success: false,
+        provider: 'none',
+        error: 'Automatic messages are not set up. Use the WhatsApp button to send it yourself.',
+      };
     }
 
-    return this.mockProvider.send(payload);
+    const result = await this.whatsAppCloudProvider.send(payload);
+    if (!result.success) {
+      // Report the failure as it is: staff must see that the patient did not get the message.
+      this.logger.warn(`WhatsApp provider failed: ${result.error}`);
+    }
+    return result;
   }
 }

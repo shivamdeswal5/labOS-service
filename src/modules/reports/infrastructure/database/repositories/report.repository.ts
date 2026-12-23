@@ -1,3 +1,4 @@
+import { labDate, startOfLabDay } from 'src/modules/shared/domain/lab-day';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -23,6 +24,7 @@ export class ReportRepository implements IReportRepository {
         reportPanels: { panel: { sections: { parameters: true } } },
         values: { parameter: true },
         amendments: true,
+        signer: true,
       },
     });
   }
@@ -34,6 +36,7 @@ export class ReportRepository implements IReportRepository {
         patient: true,
         reportPanels: { panel: { sections: { parameters: true } } },
         values: { parameter: true },
+        signer: true,
       },
     });
   }
@@ -74,8 +77,8 @@ export class ReportRepository implements IReportRepository {
   }
 
   async getDashboardStats(labId: string): Promise<DashboardStats> {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const now = new Date();
+    const startOfDay = startOfLabDay(now);
 
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -94,34 +97,27 @@ export class ReportRepository implements IReportRepository {
       .setParameters({ startOfDay, twentyFourHoursAgo })
       .getRawOne();
 
-    let todayRevenue = 0;
-    try {
-      const revenueResult = await this.reportRepo.manager
-        .createQueryBuilder()
-        .select('COALESCE(SUM(invoice.paid_amount), 0)', 'totalRevenue')
-        .from('invoices', 'invoice')
-        .where('invoice.lab_id = :labId', { labId })
-        .andWhere('invoice.paid_at >= :startOfDay', { startOfDay })
-        .getRawOne();
-      todayRevenue = Number(revenueResult?.totalRevenue || 0);
-    } catch {
-      todayRevenue = 0;
-    }
+    // No try/catch here on purpose: if these queries fail, the dashboard must show an error,
+    // not a believable "₹0 collected today".
+    const revenueResult = await this.reportRepo.manager
+      .createQueryBuilder()
+      .select('COALESCE(SUM(invoice.paid_amount), 0)', 'totalRevenue')
+      .from('invoices', 'invoice')
+      .where('invoice.lab_id = :labId', { labId })
+      .andWhere('invoice.paid_at >= :startOfDay', { startOfDay })
+      .getRawOne();
+    const todayRevenue = Number(revenueResult?.totalRevenue || 0);
 
-    let pendingCollectionsCount = 0;
-    try {
-      const collectionsResult = await this.reportRepo.manager
-        .createQueryBuilder()
-        .select('COUNT(1)', 'count')
-        .from('collection_requests', 'col')
-        .where('col.lab_id = :labId', { labId })
-        .andWhere('col.status IN (0, 1, 2)')
-        .andWhere('col.scheduled_date >= :startOfDay', { startOfDay })
-        .getRawOne();
-      pendingCollectionsCount = Number(collectionsResult?.count || 0);
-    } catch {
-      pendingCollectionsCount = 0;
-    }
+    const collectionsResult = await this.reportRepo.manager
+      .createQueryBuilder()
+      .select('COUNT(1)', 'count')
+      .from('collection_requests', 'col')
+      .where('col.lab_id = :labId', { labId })
+      .andWhere('col.status IN (0, 1, 2)')
+      .andWhere('col.preferred_date >= :today', { today: labDate(now) })
+      .andWhere('col.deleted_at IS NULL')
+      .getRawOne();
+    const pendingCollectionsCount = Number(collectionsResult?.count || 0);
 
     return {
       todayPatientsCount: Number(reportStats?.todayPatientsCount || 0),
@@ -136,11 +132,7 @@ export class ReportRepository implements IReportRepository {
   }
 
   async generateNextReportNumber(labId: string): Promise<string> {
-    const today = new Date();
-    const yyyy = today.getFullYear();
-    const mm = String(today.getMonth() + 1).padStart(2, '0');
-    const dd = String(today.getDate()).padStart(2, '0');
-    const datePrefix = `R-${yyyy}${mm}${dd}`;
+    const datePrefix = `R-${labDate(new Date()).replaceAll('-', '')}`;
 
     const count = await this.reportRepo
       .createQueryBuilder('report')

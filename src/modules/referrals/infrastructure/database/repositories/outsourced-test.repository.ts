@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { OutsourcedTest } from 'src/modules/referrals/domain/outsourced/outsourced-test.entity';
 import { IOutsourcedTestRepository } from 'src/modules/referrals/domain/outsourced/interfaces/outsourced-test-repository.interface';
 import {
@@ -24,7 +24,17 @@ export class OutsourcedTestRepository implements IOutsourcedTestRepository {
   async findByReportId(labId: string, reportId: string): Promise<OutsourcedTest[]> {
     return this.testRepo.find({
       where: { labId, reportId },
+      relations: { report: { patient: true } },
+      loadEagerRelations: false,
       order: { createdAt: 'DESC' },
+    });
+  }
+
+  /** The send-outs to print on a report. Cancelled ones are left out. */
+  async findPrintable(labId: string, reportId: string): Promise<OutsourcedTest[]> {
+    return this.testRepo.find({
+      where: { labId, reportId, status: Not(OutsourcedTestStatusEnum.CANCELLED) },
+      order: { createdAt: 'ASC' },
     });
   }
 
@@ -34,6 +44,8 @@ export class OutsourcedTestRepository implements IOutsourcedTestRepository {
   ): Promise<OutsourcedTest[]> {
     const query = this.testRepo
       .createQueryBuilder('test')
+      .leftJoinAndSelect('test.report', 'report')
+      .leftJoinAndSelect('report.patient', 'patient')
       .where('test.lab_id = :labId', { labId })
       .andWhere('test.deleted_at IS NULL');
 

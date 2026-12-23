@@ -1,3 +1,4 @@
+import { ExternalServiceUnavailableException } from 'src/modules/shared/domain/exceptions/external-service-unavailable.exception';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ILabRepository,
@@ -35,19 +36,27 @@ export class AdminGetTenantsHandler {
     private readonly supabaseService: SupabaseService,
   ) {}
 
-  async execute(_query: AdminGetTenantsQuery): Promise<AdminTenantListItemDto[]> {
-    const [labs, subscriptions, authUsersResult, defaultPlan] = await Promise.all([
-      this.labRepository.findAll(),
-      this.subscriptionRepository.findAll(),
-      this.supabaseService
-        .getClient()
-        .auth.admin.listUsers({ perPage: 1000 })
-        .catch(() => ({ data: { users: [] }, error: null })),
-      this.planRepository.findBySlug(PlanSlugEnum.STARTER),
-    ]);
+  async execute(
+    _query: AdminGetTenantsQuery,
+  ): Promise<AdminTenantListItemDto[]> {
+    const [labs, subscriptions, authUsersResult, defaultPlan] =
+      await Promise.all([
+        this.labRepository.findAll(),
+        this.subscriptionRepository.findAll(),
+        this.supabaseService
+          .getClient()
+          .auth.admin.listUsers({ perPage: 1000 }),
+        this.planRepository.findBySlug(PlanSlugEnum.STARTER),
+      ]);
 
+    // A failed lookup must fail the request, not show every owner with a blank email.
+    if (authUsersResult.error) {
+      throw new ExternalServiceUnavailableException('Supabase user directory');
+    }
     const userEmailMap = new Map<string, string>(
-      (authUsersResult?.data?.users || []).map((u) => [u.id, u.email || '']),
+      authUsersResult.data.users
+        .filter((u) => u.email)
+        .map((u) => [u.id, u.email as string]),
     );
 
     const subMap = new Map(subscriptions.map((s) => [s.labId, s]));
@@ -76,18 +85,25 @@ export class AdminGetTenantsHandler {
           sub = await this.subscriptionRepository.save(newSub);
           sub.plan = defaultPlan;
           subMap.set(lab.id, sub);
-          this.logger.log(`[Admin JIT Self-Healing] Auto-provisioned trial for lab ${lab.id} (${lab.name}).`);
+          this.logger.log(
+            `[Admin JIT Self-Healing] Auto-provisioned trial for lab ${lab.id} (${lab.name}).`,
+          );
         } catch {
-          this.logger.warn(`Failed to auto-provision trial in AdminGetTenants for lab ${lab.id}`);
+          this.logger.warn(
+            `Failed to auto-provision trial in AdminGetTenants for lab ${lab.id}`,
+          );
         }
-
       }
 
+      // Only a real OWNER profile counts; another staff member is never shown as the owner.
       const ownerProfile =
-        lab.profiles?.find((p) => p.role === RoleEnum.OWNER) || lab.profiles?.[0];
+        lab.profiles?.find((p) => p.role === RoleEnum.OWNER) ?? null;
 
       let daysRemaining = 0;
-      if (sub?.status === SubscriptionStatusEnum.ACTIVE && sub.currentPeriodEnd) {
+      if (
+        sub?.status === SubscriptionStatusEnum.ACTIVE &&
+        sub.currentPeriodEnd
+      ) {
         daysRemaining = Math.max(
           0,
           Math.ceil(
@@ -110,22 +126,30 @@ export class AdminGetTenantsHandler {
           ? lab.phoneNumbers[0]
           : '';
 
-      const ownerEmail = ownerProfile?.id ? userEmailMap.get(ownerProfile.id) || '' : '';
+      const ownerEmail = ownerProfile
+        ? (userEmailMap.get(ownerProfile.id) ?? null)
+        : null;
 
       items.push({
         labId: lab.id,
         labName: lab.name,
-        city: lab.address || 'India',
+        city: lab.address,
         phone,
-        ownerName: ownerProfile?.fullName || 'Lab Administrator',
+        ownerName: ownerProfile?.fullName ?? null,
         ownerEmail,
         planSlug: sub?.plan?.slug || 'STARTER',
-        planName: sub?.plan?.name || 'Starter Plan',
+        planName: sub?.plan?.name ?? '',
         status: sub?.status || SubscriptionStatusEnum.TRIALING,
         billingCycle: sub?.billingCycle || BillingCycleEnum.MONTHLY,
-        trialStart: sub?.trialStart ? new Date(sub.trialStart).toISOString() : now.toISOString(),
-        trialEnd: sub?.trialEnd ? new Date(sub.trialEnd).toISOString() : new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-        currentPeriodEnd: sub?.currentPeriodEnd ? new Date(sub.currentPeriodEnd).toISOString() : null,
+        trialStart: sub?.trialStart
+          ? new Date(sub.trialStart).toISOString()
+          : now.toISOString(),
+        trialEnd: sub?.trialEnd
+          ? new Date(sub.trialEnd).toISOString()
+          : new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+        currentPeriodEnd: sub?.currentPeriodEnd
+          ? new Date(sub.currentPeriodEnd).toISOString()
+          : null,
         daysRemaining,
         createdAt: new Date(lab.createdAt).toISOString(),
       });

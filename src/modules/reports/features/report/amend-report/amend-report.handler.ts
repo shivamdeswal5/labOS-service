@@ -16,6 +16,7 @@ import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/en
 import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
 import { ReportStatusEnum } from 'src/modules/reports/domain/report/enums/report-status.enum';
 import { NormalRange } from 'src/modules/panels/domain/panel/value-objects/normal-range.value-object';
+import { ReportSignOffNotAllowedException } from 'src/modules/reports/domain/report/exceptions/report-sign-off-not-allowed.exception';
 
 @Injectable()
 export class AmendReportHandler {
@@ -28,7 +29,11 @@ export class AmendReportHandler {
   ) {}
 
   async execute(command: AmendReportCommand): Promise<Report> {
-    const { reportId, labId, amendedByUserId, dto } = command;
+    const { reportId, labId, signer, dto } = command;
+
+    if (!signer.canSignReports()) {
+      throw new ReportSignOffNotAllowedException();
+    }
 
     const report = await this.reportRepository.findById(reportId, labId);
     if (!report) {
@@ -51,22 +56,27 @@ export class AmendReportHandler {
 
       const amendment = manager.create(ReportAmendment, {
         reportId,
-        amendedBy: amendedByUserId,
+        amendedBy: signer.id,
         reason: dto.reason,
         previousData,
       });
       await manager.save(amendment);
 
+      // The amender signs the corrected report; the original signer stays on record in the amendment history.
+      // The patient must be able to open the correction, so the link's period starts again.
+      await manager.update(
+        Report,
+        { id: reportId },
+        { finalizedBy: signer.id, shareExpiresAt: report.renewShareLink(new Date()) },
+      );
+
       await manager.delete(ReportValue, { reportId });
 
       for (const v of dto.values) {
-        const parameter = report.reportPanels
-          ?.flatMap((rp) => rp.panel?.sections ?? [])
-          .flatMap((s) => s.parameters ?? [])
-          .find((p) => p.id === v.parameterId);
+        const parameter = report.parameterOf(v.parameterId);
 
         const isOutOfRange = NormalRange.isOutOfRange(
-          parameter?.normalRange ?? null,
+          parameter.normalRange,
           v.value,
           patient?.sex,
         );
@@ -88,6 +98,7 @@ export class AmendReportHandler {
           reportPanels: { panel: { sections: { parameters: true } } },
           values: { parameter: true },
           amendments: true,
+          signer: true,
         },
       });
     });

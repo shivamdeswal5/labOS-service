@@ -46,8 +46,8 @@ export class SubscriptionInvoice extends BaseEntity {
   @Column({ type: 'timestamptz', name: 'billing_period_end' })
   billingPeriodEnd: Date;
 
-  @Column({ type: 'text', nullable: true, name: 'pdf_url' })
-  pdfUrl: string | null;
+  @Column({ type: 'text', nullable: true, name: 'pdf_path' })
+  pdfPath: string | null;
 
   @Column({ type: 'varchar', length: 30, default: 'PAID' })
   status: string;
