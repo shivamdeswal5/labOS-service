@@ -1,6 +1,7 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { NormalRangeTypeEnum } from 'src/modules/panels/domain/panel/enums/normal-range-type.enum';
 import { TestPanel } from 'src/modules/panels/domain/panel/test-panel.entity';
+import { Patient } from 'src/modules/reports/domain/patient/patient.entity';
 import { SexEnum } from 'src/modules/shared/domain/enums/sex.enum';
 import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
 import { Profile } from 'src/modules/labs/domain/profile/profile.entity';
@@ -56,7 +57,8 @@ function aDraftReportWithResults(): Report {
     reportNumber: 'R-0001',
     status: ReportStatusEnum.DRAFT,
     sampleStatus: SampleStatusEnum.PROCESSING,
-    patient: { sex: SexEnum.MALE },
+    sampleCollectedAt: new Date('2026-12-23T06:00:00Z'),
+    patient: Object.assign(new Patient(), { name: 'Asha', patientNumber: 'P-1', sex: SexEnum.MALE, dateOfBirth: '2026-07-23' }),
     values: [Object.assign(new ReportValue(), { parameterId: 'hb', value: '12', isOutOfRange: false })],
     reportPanels: [{ panel: aPanel(13) }],
   });
@@ -96,6 +98,18 @@ describe('FinalizeReportHandler', () => {
     report.reportPanels[0].panel = aPanel(5);
 
     expect(signed.parameterOf('hb')).toMatchObject({ name: 'Haemoglobin', unit: 'g/dL', normalRange: { min: 13 } });
+  });
+
+  it('keeps the signed patient details when the patient is edited later', async () => {
+    const report = aDraftReportWithResults();
+    reportRepository.findById.mockResolvedValue(report);
+
+    const signed = await handler.execute(new FinalizeReportCommand(REPORT_ID, LAB_ID, aSigner()));
+    Object.assign(report.patient, { name: 'Someone else', sex: SexEnum.FEMALE, dateOfBirth: '1990-01-01' });
+
+    const asSigned = { name: 'Asha', patientNumber: 'P-1', sex: SexEnum.MALE, age: expect.objectContaining({ label: '5 months' }) };
+    expect(signed.printedPatient()).toEqual(asSigned);
+    expect(signed.toJSON().patient).toMatchObject(asSigned);
   });
 
   it('flags results by the range that is signed, not the one in force when they were typed', async () => {

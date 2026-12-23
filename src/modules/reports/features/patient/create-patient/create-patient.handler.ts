@@ -28,15 +28,15 @@ export class CreatePatientHandler {
       }
     }
 
-    return this.patientRepository.create({
+    const patient = Object.assign(new Patient(), {
       labId,
       patientNumber,
       name: dto.name,
-      age: dto.age ?? null,
-      dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : null,
       sex: dto.sex ?? SexEnum.OTHER,
       phone: dto.phone ?? null,
       address: dto.address ?? null,
     });
+    patient.recordAge(dto, new Date());
+    return this.patientRepository.save(patient);
   }
 }

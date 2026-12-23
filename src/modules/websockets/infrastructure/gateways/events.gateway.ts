@@ -12,7 +12,7 @@ import {
   PROFILE_REPOSITORY_TOKEN,
   IProfileRepository,
 } from 'src/modules/labs/domain/profile/interfaces/profile.repository.interface';
-import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
+import { CLINICAL_STAFF } from 'src/modules/labs/domain/profile/staff-access';
 import { RealtimeRoomBuilder } from '../../contracts/realtime-room.builder';
 import { EventMessage } from '../../contracts/event-message.interface';
 
@@ -81,9 +81,8 @@ export class EventsGateway
       await client.join(labRoom);
       await client.join(userRoom);
 
-      if (profile.role === RoleEnum.PATHOLOGIST) {
-        const doctorsRoom = RealtimeRoomBuilder.doctors(profile.labId);
-        await client.join(doctorsRoom);
+      if (CLINICAL_STAFF.includes(profile.role)) {
+        await client.join(RealtimeRoomBuilder.clinicalStaff(profile.labId));
       }
 
       this.logger.log(

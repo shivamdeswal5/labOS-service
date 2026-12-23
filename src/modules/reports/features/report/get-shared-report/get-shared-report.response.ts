@@ -9,7 +9,8 @@ import type { Report } from 'src/modules/reports/domain/report/report.entity';
  * address or date of birth, prices, or lab, patient and staff ids.
  */
 export function toSharedReportResponse(report: Report, lab: Lab, referringDoctor: ReferringDoctor | null, outsourcedTests: OutsourcedTest[]) {
-  const { patient, signer } = report;
+  const { signer } = report;
+  const patient = report.printedPatient();
 
   return {
     id: report.id,
@@ -33,7 +34,8 @@ export function toSharedReportResponse(report: Report, lab: Lab, referringDoctor
     patient: {
       name: patient.name,
       patientNumber: patient.patientNumber,
-      age: patient.age,
+      // Only the words: with an exact number of days anyone could work out the date of birth.
+      age: patient.age?.label ?? null,
       sex: patient.sex,
     },
     refByDoctor: referringDoctor ? { name: referringDoctor.name } : null,

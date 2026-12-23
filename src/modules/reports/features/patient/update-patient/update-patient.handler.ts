@@ -23,10 +23,7 @@ export class UpdatePatientHandler {
     }
 
     if (dto.name !== undefined) patient.name = dto.name;
-    if (dto.age !== undefined) patient.age = dto.age ?? null;
-    if (dto.dateOfBirth !== undefined) {
-      patient.dateOfBirth = dto.dateOfBirth ? new Date(dto.dateOfBirth) : null;
-    }
+    patient.recordAge(dto, new Date());
     if (dto.sex !== undefined) patient.sex = dto.sex;
     if (dto.phone !== undefined) patient.phone = dto.phone ?? null;
     if (dto.address !== undefined) patient.address = dto.address ?? null;

@@ -1,4 +1,5 @@
 import { NormalRangeTypeEnum } from '../enums/normal-range-type.enum';
+import type { AgeRange } from './age-range';
 import { parseResultNumber } from './result-number';
 import { matchesTextRange } from './text-range';
 import { SexEnum } from 'src/modules/shared/domain/enums/sex.enum';
@@ -15,6 +16,8 @@ export interface StructuredNormalRange {
   male?: GenderRange;
   female?: GenderRange;
   text?: string;
+  /** Only for BY_AGE, which has its limits here and none of the others. */
+  ages?: AgeRange[];
   panicLow?: number;
   panicHigh?: number;
 }
@@ -63,6 +66,8 @@ const CHECKS: Record<NormalRangeTypeEnum, RangeCheck> = {
   [NormalRangeTypeEnum.NUMERIC]: checkNumber,
   [NormalRangeTypeEnum.GENDER_SPECIFIC]: checkNumber,
   [NormalRangeTypeEnum.TEXT]: checkText,
+  // Nothing to compare with until the range for the patient is chosen; guessing one could be wrong for a child.
+  [NormalRangeTypeEnum.BY_AGE]: () => RangeVerdictEnum.NOT_CHECKED,
 };
 
 export class NormalRange {

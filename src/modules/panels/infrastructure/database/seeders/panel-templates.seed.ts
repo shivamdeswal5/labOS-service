@@ -1,7 +1,9 @@
 import { DataSource } from 'typeorm';
-import { PanelTemplate } from 'src/modules/panels/domain/template/panel-template.entity';
+import { PanelTemplate, type TemplateSection } from 'src/modules/panels/domain/template/panel-template.entity';
+import { forAdultsOnly } from 'src/modules/panels/domain/panel/value-objects/age-range';
 
-export const defaultTemplates = [
+/** The numbers are for adults. Children's ranges are added only after a pathologist has confirmed them (B-070). */
+const ADULT_TEMPLATES = [
   // 1. HEMATOLOGY & HEMOGRAM
   {
     name: 'Complete Blood Count (CBC) with ESR',
@@ -1343,6 +1345,20 @@ export const defaultTemplates = [
     },
   },
 ];
+
+const withAdultRanges = (sections: TemplateSection[]): TemplateSection[] =>
+  sections.map((section) => ({
+    ...section,
+    parameters: section.parameters.map((parameter) => ({
+      ...parameter,
+      normalRange: parameter.normalRange && forAdultsOnly(parameter.normalRange),
+    })),
+  }));
+
+export const defaultTemplates = ADULT_TEMPLATES.map((template) => ({
+  ...template,
+  templateData: { sections: withAdultRanges(template.templateData.sections as TemplateSection[]) },
+}));
 
 export async function seedDefaultPanelTemplates(dataSource: DataSource): Promise<void> {
   const repo = dataSource.getRepository(PanelTemplate);

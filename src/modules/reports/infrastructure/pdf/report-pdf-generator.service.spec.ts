@@ -30,7 +30,7 @@ function createFixtureReport(): { report: Report; pathologist: Profile } {
   const patient = new Patient();
   patient.id = 'pat-1';
   patient.name = 'Rajesh Kumar';
-  patient.age = '42Y';
+  patient.dateOfBirth = '1984-03-10';
   patient.sex = SexEnum.MALE;
   patient.patientNumber = 'P-2026-0042';
   patient.phone = '+91 9811122233';

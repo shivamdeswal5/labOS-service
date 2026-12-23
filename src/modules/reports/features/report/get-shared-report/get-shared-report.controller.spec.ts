@@ -34,14 +34,14 @@ describe('GET /reports/share/:token (public)', () => {
       shareToken: TOKEN,
       shareExpiresAt: null,
       refByDoctorId: 'doctor-id',
+      sampleCollectedAt: new Date('2026-12-23T06:00:00Z'),
       patient: Object.assign(new Patient(), {
         id: 'patient-id',
         name: 'Asha',
         patientNumber: 'P-1',
-        age: '40',
         phone: 'PRIVATE-PHONE',
         address: 'PRIVATE-ADDRESS',
-        dateOfBirth: 'PRIVATE-DOB',
+        dateOfBirth: '1986-01-15',
       }),
       signer: Object.assign(new Profile(), { id: 'PRIVATE-STAFF-ID', labId: 'lab-id', fullName: 'Dr. Sen' }),
       reportPanels: [
@@ -116,6 +116,8 @@ describe('GET /reports/share/:token (public)', () => {
     const { text } = await request(app.getHttpServer()).get(`/reports/share/${TOKEN}`).expect(200);
 
     expect(text).not.toContain('PRIVATE');
+    expect(text).not.toContain('1986-01-15');
+    expect(JSON.parse(text).patient).toEqual({ name: 'Asha', patientNumber: 'P-1', age: '40 yrs' });
     expect(text).not.toContain('lab-id');
     expect(text).not.toContain('patient-id');
     expect(text).not.toContain('doctor-id');

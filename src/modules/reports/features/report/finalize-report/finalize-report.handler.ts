@@ -50,10 +50,11 @@ export class FinalizeReportHandler {
     report.signer = signer;
     report.renewShareLink(report.finalizedAt);
     report.signedPanels = report.printedPanels();
+    report.signedPatient = report.printedPatient();
     // A range edited after the results were typed must not leave an old high/low flag beside the new range.
     for (const value of report.values) {
       const { normalRange } = report.parameterOf(value.parameterId);
-      value.isOutOfRange = NormalRange.isOutOfRange(normalRange, value.value, report.patient?.sex);
+      value.isOutOfRange = NormalRange.isOutOfRange(normalRange, value.value, report.signedPatient.sex);
     }
 
     const finalized = await this.reportRepository.save(report);

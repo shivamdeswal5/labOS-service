@@ -319,13 +319,14 @@ components:
           example: 'Cyanmethemoglobin'
         normalRange:
           type: object
-          description: 'Structured JSONB reference interval'
+          description: >-
+            Reference interval. type is numeric (min, max), gender_specific (male, female), text (text) or by_age (ages).
+            In ages, from is included and to is not; the ages of one sex must not overlap. An age without a range is not checked.
           example:
-            type: 'numeric'
-            min: 13.0
-            max: 17.0
-            male: { min: 13.0, max: 17.0 }
-            female: { min: 12.0, max: 15.0 }
+            type: 'by_age'
+            ages:
+              - { sex: 'MALE', from: { value: 18, unit: 'years' }, min: 13.0, max: 17.0, panicLow: 7.0 }
+              - { sex: 'FEMALE', from: { value: 18, unit: 'years' }, min: 12.0, max: 15.5, panicLow: 7.0 }
         sortOrder:
           type: integer
 

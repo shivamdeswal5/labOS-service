@@ -23,6 +23,9 @@ import { ReportAmendment } from './report-amendment.entity';
 import { ReportPanel } from './report-panel.entity';
 import { Profile } from 'src/modules/labs/domain/profile/profile.entity';
 import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
+import { labDate } from 'src/modules/shared/domain/lab-day';
+import { ageOn } from '../patient/patient-age';
+import type { PrintedPatient } from './printed-patient';
 import { type PrintedPanel, type PrintedParameter, toPrintedPanel } from './printed-panel';
 import { ReportNotSignedYetException } from './exceptions/report-not-signed-yet.exception';
 import { ReportShareLinkExpiredException } from './exceptions/report-share-link-expired.exception';
@@ -97,6 +100,10 @@ export class Report extends BaseDomainEntity {
   @Column({ type: 'jsonb', name: 'signed_panels', nullable: true })
   signedPanels: PrintedPanel[] | null;
 
+  /** The patient's details exactly as they were when the report was signed. Null until signed. */
+  @Column({ type: 'jsonb', name: 'signed_patient', nullable: true })
+  signedPatient: PrintedPatient | null;
+
   @Column({ type: 'varchar', length: 64, name: 'share_token', unique: true })
   shareToken: string;
 
@@ -120,7 +127,26 @@ export class Report extends BaseDomainEntity {
 
   /** The panels to show and print: as signed, or the lab's current ones while the report is a draft. */
   printedPanels(): PrintedPanel[] {
-    return this.signedPanels ?? (this.reportPanels ?? []).filter(({ panel }) => panel).map(({ panel }) => toPrintedPanel(panel));
+    if (this.signedPanels) return this.signedPanels;
+    const patient = this.printedPatient();
+    return (this.reportPanels ?? []).filter(({ panel }) => panel).map(({ panel }) => toPrintedPanel(panel, patient));
+  }
+
+  /** The patient to show and print: as signed, or the current record while the report is a draft. */
+  printedPatient(): PrintedPatient {
+    if (this.signedPatient) return this.signedPatient;
+    const { name, patientNumber, sex, dateOfBirth } = this.patient;
+    return { name, patientNumber, sex, age: ageOn(dateOfBirth, labDate(this.sampleCollectedAt ?? this.createdAt ?? new Date())) };
+  }
+
+  /** What the API returns. Patient and panels are the printed ones, so no screen can show others than the signed report. */
+  toJSON() {
+    if (!this.patient) return { ...this };
+    return {
+      ...this,
+      patient: { ...this.patient, ...this.printedPatient() },
+      reportPanels: this.printedPanels().map((panel) => ({ reportId: this.id, panelId: panel.id, panel })),
+    };
   }
 
   /** The parameter a result belongs to. Results for anything not on this report are refused. */

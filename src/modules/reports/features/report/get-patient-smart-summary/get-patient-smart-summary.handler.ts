@@ -61,9 +61,10 @@ export class GetPatientSmartSummaryHandler {
       }
     }
 
+    const patient = report.printedPatient();
     const input: ClinicalImpressionInput = {
-      patientAge: report.patient?.age || null,
-      patientSex: report.patient?.sex ? String(report.patient.sex) : null,
+      patientAge: patient.age?.label ?? null,
+      patientSex: patient.sex ?? null,
       panelNames,
       parameters: allParameters,
     };

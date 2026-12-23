@@ -1,12 +1,13 @@
+import type { EventEmitter2 } from '@nestjs/event-emitter';
 import type { DataSource, EntityManager } from 'typeorm';
 import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
 import { Profile } from 'src/modules/labs/domain/profile/profile.entity';
 import { ReportStatusEnum } from 'src/modules/reports/domain/report/enums/report-status.enum';
 import { ReportSignOffNotAllowedException } from 'src/modules/reports/domain/report/exceptions/report-sign-off-not-allowed.exception';
-import type { IPatientRepository } from 'src/modules/reports/domain/patient/interfaces/patient.repository.interface';
 import type { IReportRepository } from 'src/modules/reports/domain/report/interfaces/report.repository.interface';
 import { Report } from 'src/modules/reports/domain/report/report.entity';
 import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
+import { SexEnum } from 'src/modules/shared/domain/enums/sex.enum';
 import { AmendReportCommand } from './amend-report.command';
 import { AmendReportHandler } from './amend-report.handler';
 
@@ -24,7 +25,6 @@ function aSigner(role = RoleEnum.PATHOLOGIST, councilRegistrationNumber: string 
 
 describe('AmendReportHandler', () => {
   const reportRepository = { findById: vi.fn() };
-  const patientRepository = { findById: vi.fn() };
   const manager = {
     create: vi.fn((_entity: unknown, data: object) => data),
     save: vi.fn(),
@@ -33,18 +33,18 @@ describe('AmendReportHandler', () => {
     findOneOrFail: vi.fn(),
   };
   const dataSource = { transaction: vi.fn((work: (m: EntityManager) => unknown) => work(manager as unknown as EntityManager)) };
+  const eventEmitter = { emit: vi.fn() };
   const handler = new AmendReportHandler(
     reportRepository as unknown as IReportRepository,
-    patientRepository as unknown as IPatientRepository,
     dataSource as unknown as DataSource,
+    eventEmitter as unknown as EventEmitter2,
   );
 
   beforeEach(() => {
     vi.clearAllMocks();
     reportRepository.findById.mockResolvedValue(
-      Object.assign(new Report(), { id: REPORT_ID, labId: LAB_ID, patientId: 'patient-1', status: ReportStatusEnum.FINALIZED, values: [], signedPanels: SIGNED_PANELS }),
+      Object.assign(new Report(), { id: REPORT_ID, labId: LAB_ID, signedPatient: { name: 'Asha', sex: SexEnum.FEMALE }, status: ReportStatusEnum.FINALIZED, values: [], signedPanels: SIGNED_PANELS }),
     );
-    patientRepository.findById.mockResolvedValue(null);
   });
 
   it.each([

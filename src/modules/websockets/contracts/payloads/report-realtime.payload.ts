@@ -14,6 +14,4 @@ export interface ICriticalAlertPayload {
   patientName: string;
   parameterName: string;
   value: string;
-  criticalLow?: number;
-  criticalHigh?: number;
 }

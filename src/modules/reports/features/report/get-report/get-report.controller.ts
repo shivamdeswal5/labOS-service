@@ -15,8 +15,6 @@ export class GetReportController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') reportId: string,
   ) {
-    const report = await this.handler.execute(new GetReportQuery(reportId, user.labId));
-    const reportPanels = report.printedPanels().map((panel) => ({ reportId: report.id, panelId: panel.id, panel }));
-    return { ...report, reportPanels };
+    return this.handler.execute(new GetReportQuery(reportId, user.labId));
   }
 }

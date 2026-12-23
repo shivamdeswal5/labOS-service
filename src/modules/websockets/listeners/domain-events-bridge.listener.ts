@@ -3,6 +3,8 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { EventsGateway } from '../infrastructure/gateways/events.gateway';
 import { ReportFinalizedEvent } from 'src/modules/reports/events/report-finalized.event';
 import { ReportFinalizedWebSocketEvent } from 'src/modules/reports/events/report-finalized.websocket-event';
+import { CriticalResultsFoundEvent } from 'src/modules/reports/events/critical-results-found.event';
+import { CriticalResultWebSocketEvent } from 'src/modules/reports/events/critical-result.websocket-event';
 import { CollectionCreatedEvent } from 'src/modules/collections/events/collection-created.event';
 import { CollectionCreatedWebSocketEvent } from 'src/modules/collections/events/collection-created.websocket-event';
 import { CollectionAssignedEvent } from 'src/modules/collections/events/collection-assigned.event';
@@ -37,6 +39,18 @@ export class DomainEventsBridgeListener {
         `Failed to bridge report.finalized event to WebSockets: ${error.message}`,
         error.stack,
       );
+    }
+  }
+
+  @OnEvent(CriticalResultsFoundEvent.eventName)
+  handleCriticalResultsFound({ reportId, labId, patientName, results }: CriticalResultsFoundEvent): void {
+    try {
+      for (const { parameterName, value } of results) {
+        const wsEvent = new CriticalResultWebSocketEvent(labId, { reportId, labId, patientName, parameterName, value });
+        this.eventsGateway.publishToClients(wsEvent.getBroadcastPayload());
+      }
+    } catch (error: any) {
+      this.logger.error(`Failed to send the critical result alert of report ${reportId}: ${error.message}`, error.stack);
     }
   }
 

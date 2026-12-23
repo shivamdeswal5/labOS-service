@@ -1,4 +1,5 @@
 import type { PanelParameter } from 'src/modules/panels/domain/panel/panel-parameter.entity';
+import { rangeForPatient, type RangePatient } from 'src/modules/panels/domain/panel/value-objects/age-range';
 import type { TestPanel } from 'src/modules/panels/domain/panel/test-panel.entity';
 
 /** A test panel as it is printed on a report. */
@@ -18,8 +19,11 @@ export type PrintedParameter = Pick<
 
 const bySortOrder = (a: { sortOrder: number }, b: { sortOrder: number }) => a.sortOrder - b.sortOrder;
 
-/** Copies the fields that appear on a report, so later edits to the panel cannot change it. */
-export function toPrintedPanel(panel: TestPanel): PrintedPanel {
+/**
+ * Copies the fields that appear on a report, so later edits to the panel cannot change it. Of the ranges by age it keeps
+ * only the one for this patient: saving, signing, the PDF, alerts and the patient's page then all use the same.
+ */
+export function toPrintedPanel(panel: TestPanel, patient: RangePatient): PrintedPanel {
   return {
     id: panel.id,
     name: panel.name,
@@ -37,7 +41,7 @@ export function toPrintedPanel(panel: TestPanel): PrintedPanel {
         inputType: parameter.inputType,
         options: parameter.options,
         method: parameter.method,
-        normalRange: parameter.normalRange,
+        normalRange: rangeForPatient(parameter.normalRange, patient),
         sortOrder: parameter.sortOrder,
       })),
     })),

@@ -8,7 +8,7 @@ describe('WebSockets Domain Contracts', () => {
   describe('RealtimeRoomBuilder', () => {
     it('constructs correct room names with multi-tenant namespace', () => {
       expect(RealtimeRoomBuilder.lab('lab-123')).toBe('lab:lab-123');
-      expect(RealtimeRoomBuilder.doctors('lab-123')).toBe('lab:lab-123:doctors');
+      expect(RealtimeRoomBuilder.clinicalStaff('lab-123')).toBe('lab:lab-123:clinical-staff');
       expect(RealtimeRoomBuilder.phlebotomists('lab-123')).toBe('lab:lab-123:phlebotomists');
       expect(RealtimeRoomBuilder.user('user-456')).toBe('user:user-456');
     });

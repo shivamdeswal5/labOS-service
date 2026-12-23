@@ -3,8 +3,9 @@ export class RealtimeRoomBuilder {
     return `lab:${labId}`;
   }
 
-  static doctors(labId: string): string {
-    return `lab:${labId}:doctors`;
+  /** Staff who may open reports. */
+  static clinicalStaff(labId: string): string {
+    return `lab:${labId}:clinical-staff`;
   }
 
   static phlebotomists(labId: string): string {

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
 import { EnterResultsCommand } from './enter-results.command';
 import { Report } from 'src/modules/reports/domain/report/report.entity';
@@ -7,14 +8,12 @@ import {
   IReportRepository,
   REPORT_REPOSITORY_TOKEN,
 } from 'src/modules/reports/domain/report/interfaces/report.repository.interface';
-import {
-  IPatientRepository,
-  PATIENT_REPOSITORY_TOKEN,
-} from 'src/modules/reports/domain/patient/interfaces/patient.repository.interface';
 import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/entity-not-found.exception';
 import { DomainForbiddenException } from 'src/modules/shared/domain/exceptions/domain-forbidden.exception';
 import { ReportStatusEnum } from 'src/modules/reports/domain/report/enums/report-status.enum';
 import { SampleStatusEnum } from 'src/modules/reports/domain/report/enums/sample-status.enum';
+import { findNewCriticalResults } from 'src/modules/reports/domain/report/critical-results';
+import { CriticalResultsFoundEvent } from 'src/modules/reports/events/critical-results-found.event';
 import { NormalRange } from 'src/modules/panels/domain/panel/value-objects/normal-range.value-object';
 
 @Injectable()
@@ -22,9 +21,8 @@ export class EnterResultsHandler {
   constructor(
     @Inject(REPORT_REPOSITORY_TOKEN)
     private readonly reportRepository: IReportRepository,
-    @Inject(PATIENT_REPOSITORY_TOKEN)
-    private readonly patientRepository: IPatientRepository,
     private readonly dataSource: DataSource,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async execute(command: EnterResultsCommand): Promise<Report> {
@@ -39,9 +37,10 @@ export class EnterResultsHandler {
       throw new DomainForbiddenException('Cannot enter results on a finalized report');
     }
 
-    const patient = await this.patientRepository.findById(report.patientId, labId);
+    const patient = report.printedPatient();
+    const criticalResults = findNewCriticalResults(report, dto.values, patient.sex);
 
-    return this.dataSource.transaction(async (manager) => {
+    const saved = await this.dataSource.transaction(async (manager) => {
       await manager.delete(ReportValue, { reportId });
 
       const newValues: ReportValue[] = [];
@@ -51,7 +50,7 @@ export class EnterResultsHandler {
         const isOutOfRange = NormalRange.isOutOfRange(
           parameter.normalRange,
           v.value,
-          patient?.sex,
+          patient.sex,
         );
 
         const value = manager.create(ReportValue, {
@@ -84,5 +83,14 @@ export class EnterResultsHandler {
         },
       });
     });
+
+    // Only after the results are really stored: an alert must never announce a result that was rolled back.
+    if (criticalResults.length > 0) {
+      this.eventEmitter.emit(
+        CriticalResultsFoundEvent.eventName,
+        new CriticalResultsFoundEvent(reportId, labId, patient.name, criticalResults),
+      );
+    }
+    return saved;
   }
 }

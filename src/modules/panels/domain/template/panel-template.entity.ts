@@ -1,4 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, BaseEntity } from 'typeorm';
+import type { StructuredNormalRange } from '../panel/value-objects/normal-range.value-object';
 
 export interface TemplateSection {
   name: string;
@@ -10,7 +11,7 @@ export interface TemplateSection {
     inputType: string;
     options?: string[];
     method?: string;
-    normalRange?: any;
+    normalRange?: StructuredNormalRange;
     sortOrder: number;
   }>;
 }

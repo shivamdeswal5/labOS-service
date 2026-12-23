@@ -33,10 +33,11 @@ describe('GenerateClinicalRemarksHandler', () => {
   });
 
   it('should collect parameters and draft values and call aiService', async () => {
-    const mockReport = {
+    const mockReport = Object.assign(new Report(), {
       id: 'rep-1',
       labId: 'lab-1',
-      patient: { age: '40 Y', sex: 'MALE' },
+      sampleCollectedAt: new Date('2026-12-23T06:00:00Z'),
+      patient: { dateOfBirth: '1986-01-15', sex: 'MALE' },
       reportPanels: [
         {
           panel: {
@@ -52,7 +53,7 @@ describe('GenerateClinicalRemarksHandler', () => {
         },
       ],
       values: [{ parameterId: 'param-1', value: '240', isOutOfRange: true }],
-    } as unknown as Report;
+    }) as unknown as Report;
 
     vi.spyOn(reportRepo, 'findById').mockResolvedValue(mockReport);
 
@@ -64,7 +65,7 @@ describe('GenerateClinicalRemarksHandler', () => {
 
     expect(result.impression).toBe('Suggested clinical remarks from AI.');
     expect(aiService.generateClinicalImpression).toHaveBeenCalledWith({
-      patientAge: '40 Y',
+      patientAge: '40 yrs',
       patientSex: 'MALE',
       panelNames: ['Lipid Profile'],
       parameters: [

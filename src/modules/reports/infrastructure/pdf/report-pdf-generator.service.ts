@@ -144,6 +144,7 @@ export class ReportPdfGeneratorService {
         }
 
         // 3. Patient Demographic & Clinical Order Box
+        const patient = report.printedPatient();
         const patientBoxY = cursorY;
         const patientBoxHeight = 68;
 
@@ -158,21 +159,16 @@ export class ReportPdfGeneratorService {
         // Patient Details (Left Column)
         doc.font('Helvetica-Bold').fontSize(8.5).fillColor(primaryDark);
         doc.text('Patient Name: ', col1X, pRowY, { continued: true });
-        doc.font('Helvetica').text(report.patient?.name || 'N/A');
+        doc.font('Helvetica').text(patient.name);
 
         pRowY += 14;
         doc.font('Helvetica-Bold').text('Age / Gender: ', col1X, pRowY, { continued: true });
-        const sexText =
-          report.patient?.sex === SexEnum.MALE
-            ? 'Male'
-            : report.patient?.sex === SexEnum.FEMALE
-              ? 'Female'
-              : 'Other';
-        doc.font('Helvetica').text(`${report.patient?.age || 'N/A'} / ${sexText}`);
+        const sexText = patient.sex === SexEnum.MALE ? 'Male' : patient.sex === SexEnum.FEMALE ? 'Female' : 'Other';
+        doc.font('Helvetica').text(`${patient.age?.label ?? 'Not recorded'} / ${sexText}`);
 
         pRowY += 14;
         doc.font('Helvetica-Bold').text('Patient ID / UHID: ', col1X, pRowY, { continued: true });
-        doc.font('Helvetica').text(report.patient?.patientNumber || report.patientId.slice(0, 8));
+        doc.font('Helvetica').text(patient.patientNumber);
 
         pRowY += 14;
         doc.font('Helvetica-Bold').text('Ref By Doctor: ', col1X, pRowY, { continued: true });
@@ -251,7 +247,7 @@ export class ReportPdfGeneratorService {
 
             // Every ordered test is printed, also one without a result, so nothing goes missing unnoticed.
             for (const parameter of panel.sections.flatMap((section) => section.parameters)) {
-              cursorY = this.drawResultRow(doc, cursorY, layout, parameter, valueOf.get(parameter.id), report.patient?.sex);
+              cursorY = this.drawResultRow(doc, cursorY, layout, parameter, valueOf.get(parameter.id), patient.sex);
             }
 
             cursorY += 6;
@@ -259,7 +255,7 @@ export class ReportPdfGeneratorService {
         } else {
           // Fallback if no panels joined
           for (const val of values) {
-            cursorY = this.drawResultRow(doc, cursorY, layout, val.parameter, val, report.patient?.sex);
+            cursorY = this.drawResultRow(doc, cursorY, layout, val.parameter, val, patient.sex);
           }
         }
 

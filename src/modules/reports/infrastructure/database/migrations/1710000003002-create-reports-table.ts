@@ -21,6 +21,7 @@ export class CreateReportsTable1710000003002 implements MigrationInterface {
         "delivered_at" TIMESTAMP WITH TIME ZONE,
         "remarks" text,
         "signed_panels" jsonb,
+        "signed_patient" jsonb,
         "share_token" varchar(64) NOT NULL,
         "share_expires_at" TIMESTAMP WITH TIME ZONE,
         "pdf_url" text,
