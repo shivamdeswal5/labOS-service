@@ -115,6 +115,8 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
         name: t.name,
         category: t.category,
         price: t.defaultPrice,
+        specimenType: t.specimenType,
+        tatMinutes: t.tatMinutes,
         sortOrder: i + 1,
       });
       const savedPanel = await testPanelRepo.save(panel);
@@ -195,7 +197,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
   // ───────────────────────────────────────────────────────────────────────────
   // 5. REFERRING DOCTOR COHORT
   // ───────────────────────────────────────────────────────────────────────────
-  const DOCTOR_MEHRA_ID = 'c1010000-0000-0000-0000-000000000001';
+  const DOCTOR_MEHRA_ID = 'c1010000-0000-4000-8000-000000000001';
   let docMehra = await doctorRepo.findOne({ where: { id: DOCTOR_MEHRA_ID } });
   if (!docMehra) {
     docMehra = doctorRepo.create({
@@ -210,7 +212,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
     await doctorRepo.save(docMehra);
   }
 
-  const DOCTOR_GUPTA_ID = 'c1010000-0000-0000-0000-000000000002';
+  const DOCTOR_GUPTA_ID = 'c1010000-0000-4000-8000-000000000002';
   let docGupta = await doctorRepo.findOne({ where: { id: DOCTOR_GUPTA_ID } });
   if (!docGupta) {
     docGupta = doctorRepo.create({
@@ -225,7 +227,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
     await doctorRepo.save(docGupta);
   }
 
-  const DOCTOR_SETHI_ID = 'c1010000-0000-0000-0000-000000000003';
+  const DOCTOR_SETHI_ID = 'c1010000-0000-4000-8000-000000000003';
   let docSethi = await doctorRepo.findOne({ where: { id: DOCTOR_SETHI_ID } });
   if (!docSethi) {
     docSethi = doctorRepo.create({
@@ -435,7 +437,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
   // ───────────────────────────────────────────────────────────────────────────
   const expensesToSeed = [
     {
-      id: 'd1010000-0000-0000-0000-000000000001',
+      id: 'd1010000-0000-4000-8000-000000000001',
       category: ExpenseCategoryEnum.REAGENTS,
       title: 'Sysmex Cellpack DCL & Fluorocell Lyse Reagent Pack (20L)',
       amount: 4200.0,
@@ -446,7 +448,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: 'Monthly batch reagents for automated 5-part differential analyzer.',
     },
     {
-      id: 'd1010000-0000-0000-0000-000000000002',
+      id: 'd1010000-0000-4000-8000-000000000002',
       category: ExpenseCategoryEnum.CONSUMABLES,
       title: 'BD Vacutainer EDTA Purple (100 pcs) + SST Gel Yellow (100 pcs)',
       amount: 1850.0,
@@ -457,7 +459,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: 'Phlebotomy blood collection tubes with barcode labels.',
     },
     {
-      id: 'd1010000-0000-0000-0000-000000000003',
+      id: 'd1010000-0000-4000-8000-000000000003',
       category: ExpenseCategoryEnum.MAINTENANCE,
       title: 'Semi-Automated Biochemistry Analyzer 6-Month Optical Calibration',
       amount: 2500.0,
@@ -468,7 +470,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: 'Photometer optical zero filter recalibration certificate issued.',
     },
     {
-      id: 'd1010000-0000-0000-0000-000000000004',
+      id: 'd1010000-0000-4000-8000-000000000004',
       category: ExpenseCategoryEnum.OTHER,
       title: 'BlueDart Medical Express Dispatch (Ambala Cantt Hub)',
       amount: 400.0,
@@ -479,7 +481,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: 'Outsourced Vitamin D sample cold box priority courier.',
     },
     {
-      id: 'd1010000-0000-0000-0000-000000000005',
+      id: 'd1010000-0000-4000-8000-000000000005',
       category: ExpenseCategoryEnum.UTILITIES,
       title: 'Laboratory Cold Chain & Generator Fuel (Diesel 15L)',
       amount: 1500.0,
@@ -509,7 +511,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
   // ───────────────────────────────────────────────────────────────────────────
   const outsourcedList = [
     {
-      id: 'b1010000-0000-0000-0000-000000000001',
+      id: 'b1010000-0000-4000-8000-000000000001',
       reportId: REPORT_V2_ID,
       testName: '25-OH Vitamin D Total (CLIA)',
       referenceLabName: 'Dr. Lal PathLabs (Ambala Cantt Hub)',
@@ -518,7 +520,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: 'Carrier: Blue Dart Express. Tracking: BD-88492091. Cold pack enclosed.',
     },
     {
-      id: 'b1010000-0000-0000-0000-000000000002',
+      id: 'b1010000-0000-4000-8000-000000000002',
       reportId: REPORT_V2_ID,
       testName: 'Histopathology — Skin Punch Biopsy (H&E)',
       referenceLabName: 'SRL Diagnostics Regional Reference Lab',
@@ -527,7 +529,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: 'Specimen in 10% neutral formalin. Scheduled for courier pickup.',
     },
     {
-      id: 'b1010000-0000-0000-0000-000000000003',
+      id: 'b1010000-0000-4000-8000-000000000003',
       reportId: REPORT_V2_ID,
       testName: 'Thyroid Peroxidase Antibodies (Anti-TPO)',
       referenceLabName: 'Thyrocare Technologies Limited',
@@ -555,7 +557,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
   // ───────────────────────────────────────────────────────────────────────────
   const ledgerEntries = [
     {
-      id: 'a1010000-0000-0000-0000-000000000001',
+      id: 'a1010000-0000-4000-8000-000000000001',
       doctorId: DOCTOR_MEHRA_ID,
       reportId: REPORT_V2_ID,
       amount: 100,
@@ -563,7 +565,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: '10% on CBC (₹350) + KFT (₹650) for Rajesh Kumar (#R-20260924-0001)',
     },
     {
-      id: 'a1010000-0000-0000-0000-000000000002',
+      id: 'a1010000-0000-4000-8000-000000000002',
       doctorId: DOCTOR_MEHRA_ID,
       reportId: null,
       amount: 350,
@@ -572,7 +574,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: 'Settled via NEFT Ref: N384910219 (TDS 194H compliant)',
     },
     {
-      id: 'a1010000-0000-0000-0000-000000000003',
+      id: 'a1010000-0000-4000-8000-000000000003',
       doctorId: DOCTOR_GUPTA_ID,
       reportId: null,
       amount: 450,
@@ -580,7 +582,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: '15% on Antenatal Screening panels',
     },
     {
-      id: 'a1010000-0000-0000-0000-000000000004',
+      id: 'a1010000-0000-4000-8000-000000000004',
       doctorId: DOCTOR_SETHI_ID,
       reportId: null,
       amount: 400,
@@ -607,7 +609,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
   // ───────────────────────────────────────────────────────────────────────────
   const collections = [
     {
-      id: 'f2010000-0000-0000-0000-000000000001',
+      id: 'f2010000-0000-4000-8000-000000000001',
       requestNumber: 'HC-2026-0001',
       patientId: PATIENT_RAJESH_ID,
       patientName: 'Rajesh Kumar',
@@ -621,7 +623,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       notes: 'Fasting blood draw for repeat Blood Sugar & Lipid Profile.',
     },
     {
-      id: 'f2010000-0000-0000-0000-000000000002',
+      id: 'f2010000-0000-4000-8000-000000000002',
       requestNumber: 'HC-2026-0002',
       patientId: null,
       patientName: 'Smt. Shakuntala Devi',
@@ -654,7 +656,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
   // ───────────────────────────────────────────────────────────────────────────
   const notifLogs = [
     {
-      id: 'e1010000-0000-0000-0000-000000000001',
+      id: 'e1010000-0000-4000-8000-000000000001',
       recipientType: RecipientTypeEnum.PATIENT,
       recipientName: 'Rajesh Kumar',
       destination: '+919876543210',
@@ -672,7 +674,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       deliveredAt: new Date(Date.now() - 43 * 60 * 1000),
     },
     {
-      id: 'e1010000-0000-0000-0000-000000000002',
+      id: 'e1010000-0000-4000-8000-000000000002',
       recipientType: RecipientTypeEnum.DOCTOR,
       recipientName: 'Dr. A. K. Mehra',
       destination: '+919811234567',
@@ -689,7 +691,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       deliveredAt: new Date(Date.now() - 40 * 60 * 1000),
     },
     {
-      id: 'e1010000-0000-0000-0000-000000000003',
+      id: 'e1010000-0000-4000-8000-000000000003',
       recipientType: RecipientTypeEnum.PATIENT,
       recipientName: 'Rajesh Kumar',
       destination: '+919876543210',

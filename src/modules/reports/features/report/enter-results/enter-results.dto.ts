@@ -5,7 +5,6 @@ import {
   IsString,
   IsUUID,
   ValidateNested,
-  ArrayMinSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -24,9 +23,9 @@ export class ResultValueDto {
 }
 
 export class EnterResultsDto {
+  /** All results of the report: one that is missing here is removed. Empty clears the draft. */
   @IsArray()
   @ValidateNested({ each: true })
-  @ArrayMinSize(1, { message: 'At least one result value is required' })
   @Type(() => ResultValueDto)
   values: ResultValueDto[];
 

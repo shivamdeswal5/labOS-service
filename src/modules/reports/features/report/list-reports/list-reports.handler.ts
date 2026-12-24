@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ListReportsQuery } from './list-reports.query';
+import type { ListedReport } from './list-reports.response';
+import type { ReferringDoctor } from 'src/modules/referrals/domain/doctor/referring-doctor.entity';
 import { Report } from 'src/modules/reports/domain/report/report.entity';
 import {
   IReportRepository,
@@ -28,7 +30,7 @@ export class ListReportsHandler {
     private readonly doctorRepository: IDoctorRepository,
   ) {}
 
-  async execute(query: ListReportsQuery): Promise<Report[]> {
+  async execute(query: ListReportsQuery): Promise<ListedReport[]> {
     let reports: Report[];
     if (query.patientId) {
       if (!UUID_REGEX.test(query.patientId)) {
@@ -39,23 +41,21 @@ export class ListReportsHandler {
       reports = await this.reportRepository.findByLabId(query.labId, query.status);
     }
 
-    const [invoices, doctors] = await Promise.all([
+    const [invoices, doctors, expectedResultCounts] = await Promise.all([
       this.invoiceRepository.findByLabId(query.labId),
       this.doctorRepository.findByLabId(query.labId),
+      this.reportRepository.countExpectedResults(query.labId),
     ]);
 
-    const invoiceByReportId = new Map(
-      invoices.filter((inv) => inv.reportId).map((inv) => [inv.reportId!, inv]),
+    const invoiceByReportId = new Map(invoices.map((invoice) => [invoice.reportId, invoice]));
+    const doctorById = new Map<string | null, ReferringDoctor>(doctors.map((doctor) => [doctor.id, doctor]));
+
+    return reports.map((report) =>
+      Object.assign(report, {
+        invoice: invoiceByReportId.get(report.id) ?? null,
+        refByDoctor: doctorById.get(report.refByDoctorId) ?? null,
+        expectedResultCount: expectedResultCounts.get(report.id) ?? 0,
+      }),
     );
-    const doctorMap = new Map(doctors.map((d) => [d.id, d]));
-
-    for (const report of reports) {
-      (report as unknown as { invoice: unknown }).invoice = invoiceByReportId.get(report.id) ?? null;
-      if (report.refByDoctorId) {
-        (report as unknown as { refByDoctor: unknown }).refByDoctor = doctorMap.get(report.refByDoctorId) ?? null;
-      }
-    }
-
-    return reports;
   }
 }

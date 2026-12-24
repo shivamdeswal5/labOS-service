@@ -56,7 +56,7 @@ export class ReportFinalizedListener {
       reportId: event.reportId,
       amount: commissionAmount,
       status: CommissionStatusEnum.PENDING,
-      notes: `Auto-generated commission for Report ${event.reportNumber}`,
+      notes: `Report ${event.reportNumber}`,
     });
   }
 }

@@ -61,6 +61,8 @@ const EXPECTED_ACCESS: Record<string, string> = {
   'POST /reports/:id/renew-share-link': 'O,P,T', 'POST /notifications/whatsapp-opened': 'O,P,T',
   'GET /reports/share/:token': 'PUBLIC', 'GET /reports/share/:token/pdf': 'PUBLIC', 'GET /reports/share/:token/ai-summary': 'PUBLIC',
   // Operations
+  'POST /monitoring/faults': 'PUBLIC', 'GET /monitoring/admin/faults': 'SUPER_ADMIN',
+  'POST /monitoring/admin/faults/:id/resolve': 'SUPER_ADMIN',
   'GET /health': 'PUBLIC',
 };
 

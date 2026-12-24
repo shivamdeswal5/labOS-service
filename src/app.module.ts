@@ -18,6 +18,7 @@ import { BillingModule } from './modules/billing/billing.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CollectionsModule } from './modules/collections/collections.module';
 import { WebsocketsModule } from './modules/websockets/websockets.module';
+import { MonitoringModule } from './modules/monitoring/monitoring.module';
 import { PlatformBillingModule } from './modules/platform-billing/platform-billing.module';
 
 @Module({
@@ -57,6 +58,7 @@ import { PlatformBillingModule } from './modules/platform-billing/platform-billi
     CollectionsModule,
     WebsocketsModule,
     PlatformBillingModule,
+    MonitoringModule,
   ],
   providers: [
     {

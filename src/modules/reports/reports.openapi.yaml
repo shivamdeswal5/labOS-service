@@ -126,7 +126,14 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ReportResponse'
+                  allOf:
+                    - $ref: '#/components/schemas/ReportResponse'
+                    - type: object
+                      required: [expectedResultCount]
+                      properties:
+                        expectedResultCount:
+                          type: integer
+                          description: How many results the ordered tests need
     post:
       tags: [Reports]
       summary: Order a diagnostic report for a patient with selected panels

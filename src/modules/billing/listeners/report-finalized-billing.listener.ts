@@ -49,7 +49,7 @@ export class ReportFinalizedBillingListener {
       paymentStatus: PaymentStatusEnum.UNPAID,
       paymentMethod: null,
       paidAt: null,
-      notes: `Auto-generated invoice for Report ${event.reportNumber}`,
+      notes: null, // printed on the patient's bill
       items: [item as InvoiceItem],
     });
   }

@@ -19,6 +19,8 @@ export interface IReportRepository {
   findByShareToken(token: string): Promise<Report | null>;
   findByLabId(labId: string, status?: ReportStatusEnum): Promise<Report[]>;
   findByPatientId(labId: string, patientId: string): Promise<Report[]>;
+  /** How many results each report of the lab needs, by report id. A report without panels is not in the map. */
+  countExpectedResults(labId: string): Promise<Map<string, number>>;
   getDashboardStats(labId: string): Promise<DashboardStats>;
   generateNextReportNumber(labId: string): Promise<string>;
   save(report: Report): Promise<Report>;

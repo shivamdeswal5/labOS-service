@@ -70,8 +70,9 @@ export class EnterResultsHandler {
       }
 
       report.values = newValues;
-      report.sampleStatus = SampleStatusEnum.COMPLETED;
-      report.resultsEnteredAt = new Date();
+      const hasResults = newValues.length > 0;
+      report.sampleStatus = hasResults ? SampleStatusEnum.COMPLETED : SampleStatusEnum.COLLECTED;
+      report.resultsEnteredAt = hasResults ? new Date() : null;
       await manager.save(Report, report);
 
       return manager.findOneOrFail(Report, {

@@ -145,7 +145,12 @@ export class Report extends BaseDomainEntity {
     return {
       ...this,
       patient: { ...this.patient, ...this.printedPatient() },
-      reportPanels: this.printedPanels().map((panel) => ({ reportId: this.id, panelId: panel.id, panel })),
+      reportPanels: this.printedPanels().map((panel) => ({
+        reportId: this.id,
+        panelId: panel.id,
+        // Not printed, so not part of the signed copy: how long the test takes, for the due time.
+        panel: { ...panel, tatMinutes: this.reportPanels?.find(({ panelId }) => panelId === panel.id)?.panel?.tatMinutes ?? null },
+      })),
     };
   }
 

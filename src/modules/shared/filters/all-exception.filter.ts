@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import type { AuthenticatedUser } from '../decorators/current-user.decorator';
 import { DomainException } from '../domain/exceptions/domain.exception';
 
 export interface ErrorResponse {
@@ -18,9 +19,14 @@ export interface ErrorResponse {
   timestamp: string;
 }
 
+/** Told about every fault in our own code; refusals such as "not found" are not faults. */
+export type FaultListener = (fault: { error: Error; path: string; browser?: string; labId?: string | null }) => void;
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
+
+  constructor(private readonly onFault?: FaultListener) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -54,6 +60,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     } else if (exception instanceof Error) {
       this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);
+      this.onFault?.({
+        error: exception,
+        path: request.originalUrl,
+        browser: request.get('user-agent'),
+        labId: (request as Request & { user?: AuthenticatedUser }).user?.labId,
+      });
       message = process.env.NODE_ENV === 'production' ? 'Internal server error' : exception.message;
       error = exception.name;
     }

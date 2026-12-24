@@ -126,7 +126,7 @@ export class CreateReportHandler {
         : (Number(dto.billing?.paidAmount) || 0);
 
       let paymentStatus = PaymentStatusEnum.UNPAID;
-      if (paidAmount >= totalAmount && totalAmount > 0) {
+      if (paidAmount >= totalAmount) { // also a bill of ₹0, after a full discount
         paymentStatus = PaymentStatusEnum.PAID;
       } else if (paidAmount > 0) {
         paymentStatus = PaymentStatusEnum.PARTIALLY_PAID;
@@ -147,7 +147,7 @@ export class CreateReportHandler {
         paymentStatus,
         paymentMethod: isPaidUpfront ? paymentMethod : null,
         paidAt,
-        notes: dto.billing?.notes ?? `Auto-generated intake invoice for Report ${reportNumber}`,
+        notes: dto.billing?.notes ?? null, // printed on the patient's bill
       });
       const savedInvoice = await manager.save(Invoice, invoiceEntity);
 

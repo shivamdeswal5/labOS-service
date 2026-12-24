@@ -20,7 +20,7 @@ const reportOf = (dateOfBirth: string): Report =>
     id: 'r1',
     sampleCollectedAt: new Date('2026-12-01T06:00:00Z'),
     patient: { name: 'Asha', patientNumber: 'P-1', sex: SexEnum.FEMALE, dateOfBirth },
-    reportPanels: [{ panelId: 'cbc', panel: { id: 'cbc', name: 'CBC', sections: [{ id: 's', name: 'Main', parameters: [parameter] }] } }],
+    reportPanels: [{ panelId: 'cbc', panel: { id: 'cbc', name: 'CBC', tatMinutes: 45, sections: [{ id: 's', name: 'Main', parameters: [parameter] }] } }],
   });
 
 const rangeIn = (report: Report) => report.toJSON().reportPanels[0].panel.sections[0].parameters[0].normalRange;
@@ -44,4 +44,11 @@ describe('Report: ranges by age', () => {
     expect(rangeIn(report)).toMatchObject({ min: 12, max: 17 });
     expect(report.parameterOf('hb').normalRange).toMatchObject({ min: 12, max: 17 });
   });
+});
+
+it('sends how long each test takes, also for a signed report, because the due time is counted from it', () => {
+  const report = reportOf('1980-01-01');
+  expect(report.toJSON().reportPanels[0].panel).toMatchObject({ tatMinutes: 45 });
+  report.signedPanels = report.printedPanels();
+  expect(report.toJSON().reportPanels[0].panel).toMatchObject({ tatMinutes: 45 });
 });

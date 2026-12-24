@@ -76,6 +76,22 @@ export class ReportRepository implements IReportRepository {
       .getMany();
   }
 
+  async countExpectedResults(labId: string): Promise<Map<string, number>> {
+    const rows = await this.reportRepo
+      .createQueryBuilder('report')
+      .innerJoin('report.reportPanels', 'reportPanel')
+      .innerJoin('reportPanel.panel', 'panel')
+      .innerJoin('panel.sections', 'section')
+      .innerJoin('section.parameters', 'parameter')
+      .select('report.id', 'reportId')
+      .addSelect('COUNT(parameter.id)', 'count')
+      .where('report.lab_id = :labId', { labId })
+      .andWhere('report.deleted_at IS NULL')
+      .groupBy('report.id')
+      .getRawMany<{ reportId: string; count: string }>();
+    return new Map(rows.map(({ reportId, count }) => [reportId, Number(count)]));
+  }
+
   async getDashboardStats(labId: string): Promise<DashboardStats> {
     const now = new Date();
     const startOfDay = startOfLabDay(now);
