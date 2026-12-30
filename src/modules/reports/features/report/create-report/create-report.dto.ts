@@ -9,10 +9,10 @@ import {
   IsNumber,
   Min,
   IsEnum,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { PaymentStatusEnum } from 'src/modules/billing/domain/invoice/enums/payment-status.enum';
 import { PaymentMethodEnum } from 'src/modules/billing/domain/invoice/enums/payment-method.enum';
 
 export class CreateReportBillingDto {
@@ -21,18 +21,15 @@ export class CreateReportBillingDto {
   @Min(0)
   discount?: number;
 
+  /** What the patient pays now: an advance or everything. Never more than the bill. */
   @IsOptional()
-  @IsEnum(PaymentMethodEnum)
-  paymentMethod?: PaymentMethodEnum;
-
-  @IsOptional()
-  @IsEnum(PaymentStatusEnum)
-  paymentStatus?: PaymentStatusEnum;
-
-  @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   paidAmount?: number;
+
+  @ValidateIf(({ paidAmount }: CreateReportBillingDto) => (paidAmount ?? 0) > 0)
+  @IsEnum(PaymentMethodEnum)
+  paymentMethod?: PaymentMethodEnum;
 
   @IsOptional()
   @IsString()
@@ -61,6 +58,11 @@ export class CreateReportDto {
   @IsOptional()
   @IsString()
   remarks?: string | null;
+
+  /** The home visit this sample comes from. */
+  @IsOptional()
+  @IsUUID()
+  collectionId?: string;
 
   @IsOptional()
   @ValidateNested()

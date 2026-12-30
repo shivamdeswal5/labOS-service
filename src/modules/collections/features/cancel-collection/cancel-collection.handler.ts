@@ -6,9 +6,7 @@ import {
   COLLECTION_REQUEST_REPOSITORY,
 } from '../../domain/collection/interfaces/collection-request-repository.interface';
 import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/entity-not-found.exception';
-import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
 import { CollectionRequest } from '../../domain/collection/collection-request.entity';
-import { CollectionStatusEnum } from '../../domain/collection/enums/collection-status.enum';
 import { CollectionStatusUpdatedEvent } from '../../events/collection-status-updated.event';
 
 @Injectable()
@@ -27,16 +25,8 @@ export class CancelCollectionHandler {
       throw new EntityNotFoundException('CollectionRequest', id);
     }
 
-    if (collection.status === CollectionStatusEnum.DELIVERED_TO_LAB) {
-      throw new DomainValidationException(
-        'Cannot cancel a collection that has already been delivered to the lab',
-      );
-    }
-
     const previousStatus = collection.status;
-    collection.status = CollectionStatusEnum.CANCELLED;
-    collection.cancellationReason = dto.cancellationReason;
-
+    collection.cancel(dto.cancellationReason, new Date());
     const saved = await this.repo.save(collection);
 
     this.eventEmitter.emit(

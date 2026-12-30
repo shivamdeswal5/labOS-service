@@ -50,7 +50,7 @@ export class TemplateRepository implements ITemplateRepository {
           name: template.name,
           category: template.category,
           code: template.code,
-          specimenType: template.specimenType,
+          specimens: template.specimens,
           tatMinutes: template.tatMinutes,
           price: prices.get(template.id) ?? template.defaultPrice,
           sortOrder: 0,

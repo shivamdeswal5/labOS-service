@@ -80,7 +80,10 @@ components:
           example: ['lab:9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d']
         event:
           type: string
-          example: 'report.finalized'
+          description: >-
+            report:changed (a sample was registered, or its results were saved, corrected or deleted) and
+            billing:payment_recorded carry only ids: they tell open screens to ask for fresh data.
+          example: 'report:finalized'
         timestamp:
           type: string
           format: date-time

@@ -1,6 +1,5 @@
 import { Entity, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { BaseDomainEntity } from 'src/modules/shared/domain/base.entity';
-import { TubeTypeEnum } from './enums/tube-type.enum';
 import type { CollectionRequest } from './collection-request.entity';
 
 @Entity('collection_samples')
@@ -16,17 +15,15 @@ export class CollectionSample extends BaseDomainEntity {
   @JoinColumn({ name: 'collection_request_id' })
   collectionRequest: CollectionRequest;
 
-  @Column({
-    type: 'varchar',
-    length: 50,
-    name: 'tube_type',
-    default: TubeTypeEnum.EDTA,
-  })
-  tubeType: TubeTypeEnum;
+  /** The lab's own words for what was taken: "2.0 mL EDTA whole blood (purple top)". */
+  @Column({ type: 'text' })
+  specimen: string;
 
+  /** The number on the tube's label, written before leaving the patient. */
   @Column({ type: 'varchar', length: 100 })
   barcode: string;
 
-  @Column({ type: 'text', nullable: true })
-  notes: string | null;
+  /** Taken, but not among the tubes that reached the lab. */
+  @Column({ type: 'boolean', name: 'is_missing', default: false })
+  isMissing: boolean;
 }

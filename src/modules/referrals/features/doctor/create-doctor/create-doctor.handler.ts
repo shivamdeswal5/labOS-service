@@ -5,7 +5,6 @@ import {
   IDoctorRepository,
   DOCTOR_REPOSITORY_TOKEN,
 } from 'src/modules/referrals/domain/doctor/interfaces/doctor-repository.interface';
-import { CommissionTypeEnum } from 'src/modules/referrals/domain/doctor/enums/commission-type.enum';
 
 @Injectable()
 export class CreateDoctorHandler {
@@ -21,10 +20,8 @@ export class CreateDoctorHandler {
       labId,
       name: dto.name,
       clinic: dto.clinic ?? null,
-      phone: dto.phone ?? null,
+      phone: dto.phone,
       email: dto.email ?? null,
-      commissionType: dto.commissionType ?? CommissionTypeEnum.NONE,
-      commissionValue: dto.commissionValue ?? 0,
       notes: dto.notes ?? null,
     });
   }

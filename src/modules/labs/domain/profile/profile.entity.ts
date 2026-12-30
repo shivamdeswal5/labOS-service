@@ -45,6 +45,10 @@ export class Profile extends BaseEntity {
   @Column({ type: 'text', name: 'council_registration_number', nullable: true })
   councilRegistrationNumber: string | null;
 
+  /** Set when the person was removed from the lab. The row stays: old reports and payments carry their name. */
+  @Column({ type: 'timestamptz', name: 'removed_at', nullable: true })
+  removedAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt: Date;
 
@@ -62,6 +66,6 @@ export class Profile extends BaseEntity {
   canSignReports(): boolean {
     const hasSignatoryRole = this.role === RoleEnum.PATHOLOGIST || this.role === RoleEnum.OWNER;
     const isRegisteredPractitioner = Boolean(this.councilRegistrationNumber?.trim());
-    return hasSignatoryRole && isRegisteredPractitioner;
+    return hasSignatoryRole && isRegisteredPractitioner && !this.removedAt;
   }
 }

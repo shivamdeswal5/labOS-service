@@ -25,6 +25,7 @@ import { Profile } from 'src/modules/labs/domain/profile/profile.entity';
 import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
 import { labDate } from 'src/modules/shared/domain/lab-day';
 import { ageOn } from '../patient/patient-age';
+import type { CriticalResult } from './critical-results';
 import type { PrintedPatient } from './printed-patient';
 import { type PrintedPanel, type PrintedParameter, toPrintedPanel } from './printed-panel';
 import { ReportNotSignedYetException } from './exceptions/report-not-signed-yet.exception';
@@ -36,7 +37,7 @@ const SHARE_LINK_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
 @Entity('reports')
 @Index(['labId', 'reportNumber'], { unique: true })
 @Index(['labId', 'patientId'])
-@Index(['labId', 'status'])
+@Index(['labId', 'status', 'finalizedAt'])
 @Index(['shareToken'], { unique: true })
 export class Report extends BaseDomainEntity {
   @Column({ type: 'uuid', name: 'lab_id' })
@@ -104,6 +105,22 @@ export class Report extends BaseDomainEntity {
   @Column({ type: 'jsonb', name: 'signed_patient', nullable: true })
   signedPatient: PrintedPatient | null;
 
+  /** The results that are critical now. Null when there are none. */
+  @Column({ type: 'jsonb', name: 'critical_results', nullable: true })
+  criticalResults: CriticalResult[] | null;
+
+  /** When the doctor was told about `criticalResults`. Null while somebody still has to phone. */
+  @Column({ type: 'timestamptz', name: 'critical_told_at', nullable: true })
+  criticalToldAt: Date | null;
+
+  @Column({ type: 'uuid', name: 'critical_told_by', nullable: true })
+  criticalToldBy: string | null;
+
+  /** The member of staff who phoned. */
+  @ManyToOne(() => Profile, { nullable: true })
+  @JoinColumn({ name: 'critical_told_by' })
+  criticalCaller: Profile | null;
+
   @Column({ type: 'varchar', length: 64, name: 'share_token', unique: true })
   shareToken: string;
 
@@ -141,9 +158,11 @@ export class Report extends BaseDomainEntity {
 
   /** What the API returns. Patient and panels are the printed ones, so no screen can show others than the signed report. */
   toJSON() {
-    if (!this.patient) return { ...this };
+    const { criticalCaller, ...saved } = this;
+    if (!this.patient) return saved;
     return {
-      ...this,
+      ...saved,
+      criticalToldByName: criticalCaller?.fullName ?? null,
       patient: { ...this.patient, ...this.printedPatient() },
       reportPanels: this.printedPanels().map((panel) => ({
         reportId: this.id,
@@ -164,6 +183,32 @@ export class Report extends BaseDomainEntity {
       throw new DomainValidationException('A result was sent for a test that is not on this report');
     }
     return parameter;
+  }
+
+  /** Keeps what is critical now and returns what was not before. Another critical result has to be told again. */
+  recordCriticalResults(results: CriticalResult[]): CriticalResult[] {
+    const known = this.criticalResults ?? [];
+    const added = results.filter(({ parameterName, value }) => !known.some((one) => one.parameterName === parameterName && one.value === value));
+    this.criticalResults = results.length > 0 ? results : null;
+    if (added.length > 0 || results.length === 0) {
+      this.criticalToldAt = null;
+      this.criticalToldBy = null;
+      this.criticalCaller = null;
+    }
+    return added;
+  }
+
+  /** The first call counts: a second press must not change who phoned, or when. */
+  recordDoctorTold(caller: Profile, now: Date): { criticalToldAt: Date; criticalToldByName: string } {
+    if (!this.criticalResults) {
+      throw new DomainValidationException('This report has no critical result');
+    }
+    if (!this.criticalToldAt || !this.criticalCaller) {
+      this.criticalToldAt = now;
+      this.criticalToldBy = caller.id;
+      this.criticalCaller = caller;
+    }
+    return { criticalToldAt: this.criticalToldAt, criticalToldByName: this.criticalCaller.fullName };
   }
 
   /** Lets the patient's link work for the full period again, counted from `now`. The link itself stays the same. */

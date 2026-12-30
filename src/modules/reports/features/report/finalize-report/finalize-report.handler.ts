@@ -13,6 +13,7 @@ import { ReportStatusEnum } from 'src/modules/reports/domain/report/enums/report
 import { SampleStatusEnum } from 'src/modules/reports/domain/report/enums/sample-status.enum';
 import { ReportFinalizedEvent } from 'src/modules/reports/events/report-finalized.event';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { findCriticalResults } from 'src/modules/reports/domain/report/critical-results';
 import { ReportSignOffNotAllowedException } from 'src/modules/reports/domain/report/exceptions/report-sign-off-not-allowed.exception';
 
 @Injectable()
@@ -56,6 +57,7 @@ export class FinalizeReportHandler {
       const { normalRange } = report.parameterOf(value.parameterId);
       value.isOutOfRange = NormalRange.isOutOfRange(normalRange, value.value, report.signedPatient.sex);
     }
+    report.recordCriticalResults(findCriticalResults(report, report.values));
 
     const finalized = await this.reportRepository.save(report);
 

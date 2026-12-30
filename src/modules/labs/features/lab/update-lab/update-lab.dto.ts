@@ -8,6 +8,7 @@ import {
   MinLength,
 } from 'class-validator';
 
+import { STORED_IMAGE_MAX_LENGTH, STORED_IMAGE_PATTERN } from 'src/modules/labs/domain/stored-image';
 import { ReportLanguageEnum } from 'src/modules/labs/domain/lab/enums/report-language.enum';
 
 export class UpdateLabDto {
@@ -28,6 +29,8 @@ export class UpdateLabDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(STORED_IMAGE_MAX_LENGTH, { message: 'The logo is too large.' })
+  @Matches(STORED_IMAGE_PATTERN, { message: 'The logo must be a PNG or JPEG image.' })
   logoUrl?: string | null;
 
   @IsOptional()

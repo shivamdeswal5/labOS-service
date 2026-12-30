@@ -220,7 +220,7 @@ describe('ReportPdfGeneratorService', () => {
       const { report, pathologist } = createFixtureReport();
       const [haemoglobin, sugar] = report.values.map(({ parameter }) => parameter);
       const toPanel = (id: string, name: string, parameter: PanelParameter) =>
-        ({ id, name, category: null, specimenType: null, sections: [{ id: `${id}-s`, name: 'Main', sortOrder: 1, parameters: [parameter] }] }) as unknown as PrintedPanel;
+        ({ id, name, category: null, specimens: [], sections: [{ id: `${id}-s`, name: 'Main', sortOrder: 1, parameters: [parameter] }] }) as unknown as PrintedPanel;
       report.signedPanels = [toPanel('blood', 'Blood count', haemoglobin), toPanel('sugar', 'Sugar', sugar)];
       report.values = report.values.filter(({ parameterId }) => parameterId === haemoglobin.id);
 

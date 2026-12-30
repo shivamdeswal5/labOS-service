@@ -64,7 +64,7 @@ export class EventsGateway
       }
 
       const profile = await this.profileRepository.findById(supabaseUser.id);
-      if (!profile || !profile.labId) {
+      if (!profile || !profile.labId || profile.removedAt) {
         this.logger.warn(`Client ${client.id} disconnected: Profile or Lab not found`);
         client.disconnect(true);
         return;

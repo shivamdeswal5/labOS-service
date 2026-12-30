@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { CreateReportModule } from './create-report/create-report.module';
-import { GetDashboardStatsModule } from './get-dashboard-stats/get-dashboard-stats.module';
 import { GetReportModule } from './get-report/get-report.module';
 import { ListReportsModule } from './list-reports/list-reports.module';
 import { EnterResultsModule } from './enter-results/enter-results.module';
@@ -12,18 +11,19 @@ import { GetReportPdfModule } from './get-report-pdf/get-report-pdf.module';
 import { GetSharedReportPdfModule } from './get-shared-report-pdf/get-shared-report-pdf.module';
 import { GenerateClinicalRemarksModule } from './generate-clinical-remarks/generate-clinical-remarks.module';
 import { GetPatientSmartSummaryModule } from './get-patient-smart-summary/get-patient-smart-summary.module';
+import { RecordDoctorToldModule } from './record-doctor-told/record-doctor-told.module';
 import { RenewShareLinkModule } from './renew-share-link/renew-share-link.module';
 
 @Module({
   imports: [
     CreateReportModule,
-    GetDashboardStatsModule,
     GetReportModule,
     ListReportsModule,
     EnterResultsModule,
     FinalizeReportModule,
     AmendReportModule,
     RenewShareLinkModule,
+    RecordDoctorToldModule,
     DeleteReportModule,
     GetSharedReportModule,
     GetReportPdfModule,
@@ -33,7 +33,6 @@ import { RenewShareLinkModule } from './renew-share-link/renew-share-link.module
   ],
   exports: [
     CreateReportModule,
-    GetDashboardStatsModule,
     GetReportModule,
     ListReportsModule,
     EnterResultsModule,

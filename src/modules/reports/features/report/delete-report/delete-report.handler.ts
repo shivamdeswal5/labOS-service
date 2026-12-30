@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ReportChangedEvent } from 'src/modules/reports/events/report-changed.event';
 import { DeleteReportCommand } from './delete-report.command';
 import {
   IReportRepository,
@@ -13,6 +15,7 @@ export class DeleteReportHandler {
   constructor(
     @Inject(REPORT_REPOSITORY_TOKEN)
     private readonly reportRepository: IReportRepository,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async execute(command: DeleteReportCommand): Promise<void> {
@@ -31,5 +34,6 @@ export class DeleteReportHandler {
     if (!deleted) {
       throw new EntityNotFoundException('Report', reportId);
     }
+    this.eventEmitter.emit(ReportChangedEvent.eventName, new ReportChangedEvent(reportId, labId));
   }
 }

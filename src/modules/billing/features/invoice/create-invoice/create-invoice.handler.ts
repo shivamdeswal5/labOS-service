@@ -58,9 +58,7 @@ export class CreateInvoiceHandler {
       discount,
       totalAmount,
       paidAmount: 0,
-      paymentStatus: PaymentStatusEnum.UNPAID,
-      paymentMethod: null,
-      paidAt: null,
+      paymentStatus: totalAmount === 0 ? PaymentStatusEnum.PAID : PaymentStatusEnum.UNPAID,
       notes: dto.notes ?? null,
       items: items as InvoiceItem[],
     });

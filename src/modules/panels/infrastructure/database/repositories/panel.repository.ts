@@ -7,10 +7,13 @@ import { PanelSection } from 'src/modules/panels/domain/panel/panel-section.enti
 import { PanelParameter } from 'src/modules/panels/domain/panel/panel-parameter.entity';
 import {
   IPanelRepository,
+  type PanelFigures,
   type PanelSectionUpdate,
   type PanelStructureUpdate,
 } from 'src/modules/panels/domain/panel/interfaces/panel.repository.interface';
 import { PanelParameterInUseException } from 'src/modules/panels/domain/panel/exceptions/panel-parameter-in-use.exception';
+import { ReportPanel } from 'src/modules/reports/domain/report/report-panel.entity';
+import { Report } from 'src/modules/reports/domain/report/report.entity';
 import { ReportValue } from 'src/modules/reports/domain/report/report-value.entity';
 
 @Injectable()
@@ -58,6 +61,20 @@ export class PanelRepository implements IPanelRepository {
       .addOrderBy('parameter.sort_order', 'ASC');
 
     return query.getMany();
+  }
+
+  async findFigures(labId: string, since: Date): Promise<PanelFigures[]> {
+    const rows = await this.panelRepo
+      .createQueryBuilder('panel')
+      .leftJoin(ReportPanel, 'done', 'done.panel_id = panel.id')
+      .leftJoin(Report, 'report', 'report.id = done.report_id AND report.created_at >= :since', { since })
+      .select('panel.id', 'panelId')
+      .addSelect('panel.cost', 'cost')
+      .addSelect('COUNT(report.id)', 'doneCount')
+      .where('panel.lab_id = :labId', { labId })
+      .groupBy('panel.id')
+      .getRawMany<{ panelId: string; cost: string | null; doneCount: string }>();
+    return rows.map(({ panelId, cost, doneCount }) => ({ panelId, cost: cost === null ? null : Number(cost), doneCount: Number(doneCount) }));
   }
 
   async saveWithStructure(

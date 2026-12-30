@@ -1,13 +1,11 @@
 openapi: 3.0.3
 info:
   title: LabOS - Referrals Bounded Context API
-  description: Referring doctors, commission ledger & settlement records, and outsourced test management
+  description: Referring doctors and tests sent to other labs
   version: 1.0.0
 tags:
   - name: Doctors
-    description: Referring doctor registry and commission terms
-  - name: Commission
-    description: Doctor commission ledger, calculated payouts, and manual settlements
+    description: Referring doctors, and what each one sent
   - name: Outsourced
     description: Outsourced/reference lab sample tracking and result merging
 
@@ -15,7 +13,7 @@ paths:
   /referrals/doctors:
     get:
       tags: [Doctors]
-      summary: List referring doctors
+      summary: Every referring doctor with what they sent and whom to phone, by name
       security:
         - BearerAuth: []
       responses:
@@ -26,7 +24,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/DoctorResponse'
+                  $ref: '#/components/schemas/DoctorListItem'
     post:
       tags: [Doctors]
       summary: Register a referring doctor
@@ -68,7 +66,7 @@ paths:
                 $ref: '#/components/schemas/DoctorResponse'
     patch:
       tags: [Doctors]
-      summary: Update doctor profile or commission agreement
+      summary: Update a doctor
       security:
         - BearerAuth: []
       parameters:
@@ -107,92 +105,52 @@ paths:
         '200':
           description: Doctor deleted
 
-  /referrals/commission/doctor/{doctorId}:
+  /referrals/outsourced:
     get:
-      tags: [Commission]
-      summary: Get commission ledger entries for a doctor
+      tags: [Outsourced]
+      summary: List send-outs with the patient and report number. Not sent first, then waiting, then answered; newest first in each
       security:
         - BearerAuth: []
       parameters:
-        - name: doctorId
-          in: path
-          required: true
+        - name: search
+          in: query
+          required: false
           schema:
             type: string
-            format: uuid
+            maxLength: 100
         - name: status
           in: query
           required: false
           schema:
             type: string
-            enum: [PENDING, SETTLED]
+            enum: [PENDING, SENT, RECEIVED, CANCELLED]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Commission ledger entries
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CommissionLedgerResponse'
-
-  /referrals/commission/summary:
-    get:
-      tags: [Commission]
-      summary: Get summary of all unpaid and settled doctor commissions
-      security:
-        - BearerAuth: []
-      responses:
-        '200':
-          description: Overall commission summary
+          description: One page, and how many there are in all
           content:
             application/json:
               schema:
                 type: object
+                required: [data, total]
                 properties:
-                  totalPending:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OutsourcedTestResponse'
+                  total:
+                    type: integer
+                  countByStatus:
+                    type: object
+                    properties:
+                      PENDING: { type: integer }
+                      SENT: { type: integer }
+                      RECEIVED: { type: integer }
+                      CANCELLED: { type: integer }
+                  totalCost:
                     type: number
-                  totalSettled:
-                    type: number
-
-  /referrals/commission/settle:
-    post:
-      tags: [Commission]
-      summary: Record manual payment/settlement of commission entries
-      security:
-        - BearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SettleCommissionDto'
-      responses:
-        '200':
-          description: Commissions marked as settled
-
-  /referrals/outsourced:
-    get:
-      tags: [Outsourced]
-      summary: List outsourced test orders sent to reference labs
-      security:
-        - BearerAuth: []
-      parameters:
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [SENT, RECEIVED, CANCELLED]
-      responses:
-        '200':
-          description: List of outsourced test records
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/OutsourcedTestResponse'
+                    description: Of the whole lab, without cancelled ones
     post:
       tags: [Outsourced]
       summary: Mark a test or panel as outsourced to an external reference lab
@@ -236,15 +194,41 @@ paths:
                 status:
                   type: string
                   enum: [SENT, RECEIVED, CANCELLED]
-                externalReportUrl:
-                  type: string
-                notes:
-                  type: string
+                isNameChecked:
+                  type: boolean
+                  description: Must be true for RECEIVED. The person typing the result compared the patient's name
+                resultSummary: { type: string }
+                referenceLabReportId: { type: string }
+                cost: { type: number }
+                referenceLabName: { type: string }
+                courierName: { type: string }
+                courierTrackingNumber: { type: string }
       responses:
         '200':
           description: Status updated
+        '400':
+          description: RECEIVED without isNameChecked
 
 components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Counted from 1. A page past the end answers with the last one.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 25
   securitySchemes:
     BearerAuth:
       type: http
@@ -253,12 +237,12 @@ components:
   schemas:
     CreateDoctorDto:
       type: object
-      required: [name, commissionType]
+      required: [name, phone]
       properties:
         name:
           type: string
           example: 'Dr. S.K. Gupta'
-        clinicName:
+        clinic:
           type: string
           example: 'Gupta Polyclinic'
         phone:
@@ -267,44 +251,20 @@ components:
         email:
           type: string
           format: email
-        commissionType:
+        notes:
           type: string
-          enum: [PERCENTAGE, FLAT, NONE]
-          example: 'PERCENTAGE'
-        commissionValue:
-          type: number
-          example: 15.00
 
     UpdateDoctorDto:
       type: object
       properties:
         name:
           type: string
-        clinicName:
+        clinic:
           type: string
         phone:
           type: string
-        commissionType:
-          type: string
-          enum: [PERCENTAGE, FLAT, NONE]
-        commissionValue:
-          type: number
-
-    SettleCommissionDto:
-      type: object
-      required: [ledgerIds, paymentMethod]
-      properties:
-        ledgerIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-        paymentMethod:
-          type: string
-          enum: [CASH, UPI, BANK_TRANSFER]
         notes:
           type: string
-          example: 'Settled cash on weekly clinic visit'
 
     CreateOutsourcedTestDto:
       type: object
@@ -334,35 +294,25 @@ components:
           format: uuid
         name:
           type: string
-        clinicName:
+        clinic:
           type: string
         phone:
           type: string
-        commissionType:
-          type: string
-        commissionValue:
-          type: number
+        email: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
 
-    CommissionLedgerResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        doctorId:
-          type: string
-          format: uuid
-        reportId:
-          type: string
-          format: uuid
-        amount:
-          type: number
-        status:
-          type: string
-          enum: [PENDING, SETTLED]
-        settledAt:
-          type: string
-          format: date-time
+    DoctorListItem:
+      allOf:
+        - $ref: '#/components/schemas/DoctorResponse'
+        - type: object
+          properties:
+            patientsThisMonth: { type: integer }
+            patientsLastMonth: { type: integer }
+            lastPatientAt: { type: string, format: date-time, nullable: true }
+            waitingReportCount: { type: integer, description: Reports not signed yet }
+            timedReportCount: { type: integer, description: Signed this month, for tests with a time to be ready in }
+            onTimeReportCount: { type: integer }
+            patientToPhoneAbout: { type: string, nullable: true, description: The patient whose critical result the doctor was not told about yet }
 
     OutsourcedTestResponse:
       type: object
@@ -377,9 +327,10 @@ components:
           type: string
         status:
           type: string
-          enum: [SENT, RECEIVED, CANCELLED]
-        costPrice:
-          type: number
+          enum: [PENDING, SENT, RECEIVED, CANCELLED]
+        cost: { type: number, nullable: true }
+        resultSummary: { type: string, nullable: true }
+        receivedByName: { type: string, nullable: true, description: Who typed in the result }
         createdAt:
           type: string
           format: date-time

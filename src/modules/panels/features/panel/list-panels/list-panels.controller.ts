@@ -2,7 +2,8 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { CurrentUser, type AuthenticatedUser } from 'src/modules/shared/decorators/current-user.decorator';
 import { ListPanelsQuery } from './list-panels.query';
 import { ListPanelsHandler } from './list-panels.handler';
-import { TestPanel } from 'src/modules/panels/domain/panel/test-panel.entity';
+import { TEST_CATALOG_EDITORS } from 'src/modules/labs/domain/profile/staff-access';
+import type { PanelListItem } from './list-panels.response';
 
 @Controller('panels')
 export class ListPanelsController {
@@ -12,7 +13,7 @@ export class ListPanelsController {
   async execute(
     @CurrentUser() user: AuthenticatedUser,
     @Query('category') category?: string,
-  ): Promise<TestPanel[]> {
-    return this.handler.execute(new ListPanelsQuery(user.labId, category));
+  ): Promise<PanelListItem[]> {
+    return this.handler.execute(new ListPanelsQuery(user.labId, TEST_CATALOG_EDITORS.includes(user.profile.role), category));
   }
 }

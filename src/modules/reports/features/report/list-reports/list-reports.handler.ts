@@ -1,23 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ListReportsQuery } from './list-reports.query';
-import type { ListedReport } from './list-reports.response';
-import type { ReferringDoctor } from 'src/modules/referrals/domain/doctor/referring-doctor.entity';
-import { Report } from 'src/modules/reports/domain/report/report.entity';
-import {
-  IReportRepository,
-  REPORT_REPOSITORY_TOKEN,
-} from 'src/modules/reports/domain/report/interfaces/report.repository.interface';
 import {
   IInvoiceRepository,
   INVOICE_REPOSITORY_TOKEN,
 } from 'src/modules/billing/domain/invoice/interfaces/invoice-repository.interface';
-import {
-  IDoctorRepository,
-  DOCTOR_REPOSITORY_TOKEN,
-} from 'src/modules/referrals/domain/doctor/interfaces/doctor-repository.interface';
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { DOCTOR_REPOSITORY_TOKEN, IDoctorRepository } from 'src/modules/referrals/domain/doctor/interfaces/doctor-repository.interface';
+import { IReportRepository, REPORT_REPOSITORY_TOKEN } from 'src/modules/reports/domain/report/interfaces/report.repository.interface';
+import { ListReportsQuery } from './list-reports.query';
+import { type ListReportsResponse, toDoctorToPhone, toReportListItem } from './list-reports.response';
 
 @Injectable()
 export class ListReportsHandler {
@@ -30,32 +19,32 @@ export class ListReportsHandler {
     private readonly doctorRepository: IDoctorRepository,
   ) {}
 
-  async execute(query: ListReportsQuery): Promise<ListedReport[]> {
-    let reports: Report[];
-    if (query.patientId) {
-      if (!UUID_REGEX.test(query.patientId)) {
-        return [];
-      }
-      reports = await this.reportRepository.findByPatientId(query.labId, query.patientId);
-    } else {
-      reports = await this.reportRepository.findByLabId(query.labId, query.status);
-    }
-
-    const [invoices, doctors, expectedResultCounts] = await Promise.all([
-      this.invoiceRepository.findByLabId(query.labId),
-      this.doctorRepository.findByLabId(query.labId),
-      this.reportRepository.countExpectedResults(query.labId),
+  /** Everything the Today page shows, in one answer. */
+  async execute({ labId, dto }: ListReportsQuery): Promise<ListReportsResponse> {
+    const { search, isAbnormalOnly, doctorId } = dto;
+    const [{ data: entries, total }, countByStatus, summary, toPhone] = await Promise.all([
+      this.reportRepository.findWorkList(labId, dto, dto),
+      // Without the status: the number on each tab must not change with the tab that is open.
+      this.reportRepository.countByStatus(labId, { search, isAbnormalOnly, doctorId }),
+      this.reportRepository.summarizeWork(labId, new Date()),
+      this.reportRepository.findDoctorsToPhone(labId),
     ]);
 
-    const invoiceByReportId = new Map(invoices.map((invoice) => [invoice.reportId, invoice]));
-    const doctorById = new Map<string | null, ReferringDoctor>(doctors.map((doctor) => [doctor.id, doctor]));
+    const reports = entries.map(({ report }) => report);
+    const doctorIds = [...reports, ...toPhone].flatMap(({ refByDoctorId }) => refByDoctorId ?? []);
+    const [invoices, doctors] = await Promise.all([
+      this.invoiceRepository.findByReportIds(reports.map(({ id }) => id), labId),
+      this.doctorRepository.findByIds(doctorIds, labId),
+    ]);
 
-    return reports.map((report) =>
-      Object.assign(report, {
-        invoice: invoiceByReportId.get(report.id) ?? null,
-        refByDoctor: doctorById.get(report.refByDoctorId) ?? null,
-        expectedResultCount: expectedResultCounts.get(report.id) ?? 0,
-      }),
+    const data = entries.map((entry) =>
+      toReportListItem(
+        entry,
+        invoices.find(({ reportId }) => reportId === entry.report.id),
+        doctors.find(({ id }) => id === entry.report.refByDoctorId),
+      ),
     );
+    const doctorsToPhone = toPhone.map((report) => toDoctorToPhone(report, doctors.find(({ id }) => id === report.refByDoctorId)));
+    return { data, total, countByStatus, summary, doctorsToPhone };
   }
 }

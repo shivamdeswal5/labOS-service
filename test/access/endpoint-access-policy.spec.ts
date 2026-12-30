@@ -18,15 +18,16 @@ import { SuperAdminGuard } from 'src/modules/shared/guards/super-admin.guard';
 const EXPECTED_ACCESS: Record<string, string> = {
   // Patient billing (the lab's own money)
   'POST /expenses': 'O', 'GET /expenses': 'O', 'GET /expenses/:id': 'O', 'PATCH /expenses/:id': 'O', 'DELETE /expenses/:id': 'O',
-  'GET /billing/financial-summary': 'O',
+  'GET /billing/financial-summary': 'O', 'GET /billing/cash-book': 'O,T', 'POST /billing/cash-counts': 'O,T', 'GET /billing/payments': 'O,T',
+  'POST /invoices/:id/money-back': 'O,T',
   'POST /invoices': 'O,T', 'GET /invoices': 'O,T', 'GET /invoices/:id': 'O,T', 'POST /invoices/:id/payments': 'O,T',
   // Home collections
-  'POST /collections': 'O,T', 'PATCH /collections/:id/assign': 'O,T', 'POST /collections/:id/cancel': 'O,T',
+  'POST /collections': 'O,T', 'PATCH /collections/:id/assign': 'O,T', 'POST /collections/:id/cancel': 'O,T,F',
   'GET /collections': 'O,T,F', 'GET /collections/:id': 'O,T,F', 'PATCH /collections/:id/status': 'O,T,F',
   // Lab and staff
   'POST /labs': 'ANY', 'GET /labs/current': 'ANY', 'PUT /labs/current': 'O', 'GET /labs/me': 'ANY', 'PUT /labs/me': 'ANY',
   'GET /labs/members': 'O,T', 'POST /labs/members': 'O', 'POST /labs/members/:id/invite-link': 'O',
-  'PUT /labs/members/:id/registration': 'O',
+  'PATCH /labs/members/:id': 'O',
   // Patient notifications
   'GET /notifications': 'O,P,T', 'GET /notifications/:id': 'O,P,T', 'POST /notifications/send': 'O,P,T',
   'POST /notifications/:id/resend': 'O,P,T',
@@ -47,18 +48,16 @@ const EXPECTED_ACCESS: Record<string, string> = {
   'POST /billing/admin/tenants/:id/purge-test-data': 'SUPER_ADMIN', 'PATCH /billing/admin/tenants/:id/status': 'SUPER_ADMIN',
   'GET /billing/admin/payments': 'SUPER_ADMIN', 'GET /billing/admin/plans': 'SUPER_ADMIN',
   'PATCH /billing/admin/plans/:id': 'SUPER_ADMIN', 'POST /billing/admin/manual-activation': 'SUPER_ADMIN',
-  // Referring doctors, commissions, send-outs
+  // Referring doctors, send-outs
   'GET /referrals/doctors': 'O,P,T', 'GET /referrals/doctors/:id': 'O,P,T', 'POST /referrals/doctors': 'O,T',
   'PATCH /referrals/doctors/:id': 'O,T', 'DELETE /referrals/doctors/:id': 'O',
-  'GET /referrals/commission/summary': 'O', 'GET /referrals/commission/doctor/:doctorId': 'O',
-  'POST /referrals/commission/manual': 'O', 'POST /referrals/commission/settle': 'O',
   'GET /referrals/outsourced': 'O,P,T', 'POST /referrals/outsourced': 'O,T', 'PATCH /referrals/outsourced/:id/status': 'O,P,T',
   // Patients and reports (clinical core)
-  'GET /patients': 'O,P,T', 'GET /patients/:id': 'O,P,T', 'POST /patients': 'O,T', 'PATCH /patients/:id': 'O,T',
-  'GET /reports': 'O,P,T', 'GET /reports/:id': 'O,P,T', 'GET /reports/:id/pdf': 'O,P,T', 'GET /reports/dashboard-stats': 'O,P,T',
+  'GET /patients': 'O,P,T', 'GET /patients/:id': 'O,P,T', 'GET /patients/:id/reports': 'O,P,T', 'POST /patients': 'O,T', 'PATCH /patients/:id': 'O,T',
+  'GET /reports': 'O,P,T', 'GET /reports/:id': 'O,P,T', 'GET /reports/:id/pdf': 'O,P,T',
   'POST /reports': 'O,T', 'PUT /reports/:id/results': 'O,P,T', 'DELETE /reports/:id': 'O',
   'POST /reports/:id/finalize': 'O,P', 'POST /reports/:id/amend': 'O,P', 'POST /reports/:id/ai-impression': 'O,P',
-  'POST /reports/:id/renew-share-link': 'O,P,T', 'POST /notifications/whatsapp-opened': 'O,P,T',
+  'POST /reports/:id/renew-share-link': 'O,P,T', 'POST /reports/:id/doctor-told': 'O,P,T', 'POST /notifications/whatsapp-opened': 'O,P,T',
   'GET /reports/share/:token': 'PUBLIC', 'GET /reports/share/:token/pdf': 'PUBLIC', 'GET /reports/share/:token/ai-summary': 'PUBLIC',
   // Operations
   'POST /monitoring/faults': 'PUBLIC', 'GET /monitoring/admin/faults': 'SUPER_ADMIN',

@@ -6,7 +6,7 @@ import type { SupabaseService } from 'src/modules/shared/infrastructure/supabase
 import { StaffAccountService } from './staff-account.service';
 
 describe('StaffAccountService', () => {
-  const admin = { generateLink: vi.fn(), getUserById: vi.fn(), deleteUser: vi.fn() };
+  const admin = { generateLink: vi.fn(), getUserById: vi.fn(), deleteUser: vi.fn(), updateUserById: vi.fn() };
   const supabase = { getClient: () => ({ auth: { admin } }) } as unknown as SupabaseService;
   const config = { get: (key: string) => (key === 'APP_PUBLIC_URL' ? 'https://app.example.test' : undefined) } as unknown as ConfigService;
   const service = new StaffAccountService(supabase, config);
@@ -38,6 +38,17 @@ describe('StaffAccountService', () => {
 
     await expect(service.createInvitedAccount('tech@lab.test')).rejects.toThrow(ExternalServiceUnavailableException);
     await expect(service.createInvitedAccount('tech@lab.test')).rejects.not.toThrow(/internal detail/);
+  });
+
+  it('stops and allows signing in; only a failed "allow" reaches the owner', async () => {
+    admin.updateUserById.mockResolvedValue({ error: null });
+    await service.setSignInAllowed('user-1', false);
+    await service.setSignInAllowed('user-1', true);
+    expect(admin.updateUserById.mock.calls.map(([, change]) => change)).toEqual([{ ban_duration: '876000h' }, { ban_duration: 'none' }]);
+
+    admin.updateUserById.mockResolvedValue({ error: { message: 'down' } });
+    await expect(service.setSignInAllowed('user-1', false)).resolves.toBeUndefined();
+    await expect(service.setSignInAllowed('user-1', true)).rejects.toThrow(ExternalServiceUnavailableException);
   });
 
   it('creates a fresh sign-in link for an existing account', async () => {

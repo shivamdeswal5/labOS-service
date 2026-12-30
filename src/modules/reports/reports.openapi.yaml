@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: LabOS - Reports Bounded Context API
-  description: Patient demographics, report orders, paper-like result entry, medical amendments, vector PDF generation, public QR verification, and KPI summary stats
+  description: Patient demographics, report orders, paper-like result entry, medical amendments, vector PDF generation, public QR verification, and the work list
   version: 1.0.0
 tags:
   - name: Patients
@@ -17,7 +17,7 @@ paths:
   /patients:
     get:
       tags: [Patients]
-      summary: Search and list patients
+      summary: Search and list patients, the latest visit first
       security:
         - BearerAuth: []
       parameters:
@@ -26,16 +26,24 @@ paths:
           required: false
           schema:
             type: string
-            description: Search by name, phone, or patient ID
+            maxLength: 100
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: List of patients
+          description: One page, and how many there are in all
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/PatientResponse'
+                type: object
+                required: [data, total]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ListedPatient'
+                  total:
+                    type: integer
     post:
       tags: [Patients]
       summary: Register a new patient
@@ -76,10 +84,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/PatientResponse'
 
-  /patients/{id}/history:
+  /patients/{id}/reports:
     get:
       tags: [Patients]
-      summary: Get historical reports and test parameter trend values for a patient
+      summary: One patient's reports with every result, newest first
       security:
         - BearerAuth: []
       parameters:
@@ -89,20 +97,32 @@ paths:
           schema:
             type: string
             format: uuid
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Patient report history
+          description: One page, and how many there are in all
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ReportResponse'
+                type: object
+                required: [data, total]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/ReportResponse'
+                        - type: object
+                          properties:
+                            amountDue: { type: number, nullable: true, description: Null when no bill was made }
+                  total:
+                    type: integer
 
   /reports:
     get:
       tags: [Reports]
-      summary: List diagnostic reports with optional status and patient filtering
+      summary: The work list. Unsigned reports first, the soonest due at the top; then signed ones, newest first
       security:
         - BearerAuth: []
       parameters:
@@ -112,28 +132,64 @@ paths:
           schema:
             type: string
             enum: [DRAFT, FINALIZED]
-        - name: patientId
+        - name: search
           in: query
           required: false
           schema:
             type: string
-            format: uuid
+            maxLength: 100
+        - name: isAbnormalOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: doctorId
+          in: query
+          required: false
+          description: Only what this doctor sent
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Array of reports
+          description: One page, and how many there are in all
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  allOf:
-                    - $ref: '#/components/schemas/ReportResponse'
-                    - type: object
-                      required: [expectedResultCount]
+                type: object
+                required: [data, total]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReportListItem'
+                  total:
+                    type: integer
+                  countByStatus:
+                    type: object
+                    properties:
+                      DRAFT: { type: integer }
+                      FINALIZED: { type: integer }
+                  summary:
+                    type: object
+                    properties:
+                      toFinish: { type: integer }
+                      late: { type: integer }
+                      readyToSign: { type: integer }
+                      signedToday: { type: integer }
+                  doctorsToPhone:
+                    type: array
+                    description: Critical results nobody was told about yet, for the whole lab. The longest waiting first
+                    items:
+                      type: object
                       properties:
-                        expectedResultCount:
-                          type: integer
-                          description: How many results the ordered tests need
+                        reportId: { type: string, format: uuid }
+                        patientName: { type: string }
+                        patientPhone: { type: string, nullable: true }
+                        doctorId: { type: string, format: uuid, nullable: true }
+                        doctorName: { type: string, nullable: true }
+                        doctorPhone: { type: string, nullable: true }
+                        results: { type: array, items: { $ref: '#/components/schemas/CriticalResult' } }
     post:
       tags: [Reports]
       summary: Order a diagnostic report for a patient with selected panels
@@ -152,20 +208,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReportResponse'
-
-  /reports/dashboard-stats:
-    get:
-      tags: [Reports]
-      summary: Get real-time lab health KPI metrics (today's counts, pending review, overdue, revenue)
-      security:
-        - BearerAuth: []
-      responses:
-        '200':
-          description: Current lab dashboard KPI summary
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DashboardStatsDto'
 
   /reports/{id}:
     get:
@@ -229,6 +271,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReportResponse'
+
+  /reports/{id}/doctor-told:
+    post:
+      tags: [Reports]
+      summary: Record that the doctor was told about the critical results. Calling it again changes nothing
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Who phoned, and when
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  criticalToldAt: { type: string, format: date-time }
+                  criticalToldByName: { type: string }
+        '400': { description: This report has no critical result }
+        '404': { description: No such report in this lab }
 
   /reports/{id}/finalize:
     post:
@@ -342,6 +408,25 @@ paths:
                 format: binary
 
 components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Counted from 1. A page past the end answers with the last one.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 25
   securitySchemes:
     BearerAuth:
       type: http
@@ -384,11 +469,22 @@ components:
         refByDoctorId:
           type: string
           format: uuid
+        collectionId:
+          type: string
+          format: uuid
+          description: The home visit this sample comes from. It must be at the lab and not registered yet.
         panelIds:
           type: array
           items:
             type: string
             format: uuid
+        billing:
+          type: object
+          properties:
+            discount: { type: number, minimum: 0 }
+            paidAmount: { type: number, minimum: 0, description: What the patient pays now. More than the bill is refused (409) }
+            paymentMethod: { type: string, enum: [CASH, UPI, CARD, NET_BANKING, OTHER], description: Needed when something is paid }
+            notes: { type: string, description: Printed on the bill }
 
     EnterResultsDto:
       type: object
@@ -428,33 +524,47 @@ components:
               value:
                 type: string
 
-    DashboardStatsDto:
+    ListedPatient:
+      allOf:
+        - $ref: '#/components/schemas/PatientResponse'
+        - type: object
+          properties:
+            lastVisitAt:
+              type: string
+              format: date-time
+              nullable: true
+
+    ReportListItem:
       type: object
+      description: Only what a row of the work list shows. The results come with GET /reports/{id}.
       properties:
-        todayPatientsCount:
-          type: integer
-          example: 24
-        todayReportsCount:
-          type: integer
-          example: 31
-        pendingResultsCount:
-          type: integer
-          example: 7
-        readyForReviewCount:
-          type: integer
-          example: 4
-        finalizedTodayCount:
-          type: integer
-          example: 20
-        overdueCount:
-          type: integer
-          example: 1
-        todayRevenue:
-          type: number
-          example: 8450.00
-        pendingCollectionsCount:
-          type: integer
-          example: 3
+        id: { type: string, format: uuid }
+        reportNumber: { type: string }
+        status: { type: string, enum: [DRAFT, FINALIZED] }
+        createdAt: { type: string, format: date-time }
+        finalizedAt: { type: string, format: date-time, nullable: true }
+        dueAt: { type: string, format: date-time, nullable: true, description: When the slowest test should be ready. Null when signed or without a time }
+        enteredResultCount: { type: integer }
+        expectedResultCount: { type: integer }
+        hasAbnormalResult: { type: boolean }
+        patient:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            patientNumber: { type: string }
+            age: { type: object }
+            sex: { type: string, enum: [MALE, FEMALE, OTHER] }
+            phone: { type: string, nullable: true }
+        doctorName: { type: string, nullable: true }
+        tests:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              specimens: { type: array, items: { type: string } }
+        amountDue: { type: number, nullable: true, description: Null when there is no bill }
 
     PatientResponse:
       type: object
@@ -480,6 +590,13 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    CriticalResult:
+      type: object
+      properties:
+        parameterName: { type: string }
+        value: { type: string }
+        unit: { type: string, nullable: true }
 
     ReportResponse:
       type: object
@@ -509,6 +626,9 @@ components:
         finalizedAt:
           type: string
           format: date-time
+        criticalResults: { type: array, nullable: true, items: { $ref: '#/components/schemas/CriticalResult' } }
+        criticalToldAt: { type: string, format: date-time, nullable: true, description: Null while the doctor still has to be told }
+        criticalToldByName: { type: string, nullable: true, description: 'Who phoned. Only on GET /reports/{id}' }
         createdAt:
           type: string
           format: date-time
@@ -518,6 +638,17 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ReportValueResponse'
+        outsourcedTests:
+          type: array
+          description: Send-outs whose result is back, as printed. Only on GET /reports/{id}
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              testName: { type: string }
+              referenceLabName: { type: string }
+              resultSummary: { type: string }
+              receivedAt: { type: string, format: date-time }
 
     ReportValueResponse:
       type: object

@@ -62,7 +62,7 @@ describe('AmendReportHandler', () => {
     await handler.execute(new AmendReportCommand(REPORT_ID, LAB_ID, aSigner(), AMENDMENT));
 
     expect(manager.save).toHaveBeenCalledWith(expect.objectContaining({ reportId: REPORT_ID, amendedBy: 'amender-1' }));
-    expect(manager.update).toHaveBeenCalledWith(Report, { id: REPORT_ID }, { finalizedBy: 'amender-1', shareExpiresAt: expect.any(Date) });
+    expect(manager.update).toHaveBeenCalledWith(Report, { id: REPORT_ID }, { finalizedBy: 'amender-1', shareExpiresAt: expect.any(Date), criticalResults: null, criticalToldAt: null, criticalToldBy: null });
   });
 
   it('refuses a result for a test that is not on the report', async () => {

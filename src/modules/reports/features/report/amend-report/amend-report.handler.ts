@@ -12,7 +12,8 @@ import {
 import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/entity-not-found.exception';
 import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
 import { ReportStatusEnum } from 'src/modules/reports/domain/report/enums/report-status.enum';
-import { findNewCriticalResults } from 'src/modules/reports/domain/report/critical-results';
+import { findCriticalResults } from 'src/modules/reports/domain/report/critical-results';
+import { ReportChangedEvent } from 'src/modules/reports/events/report-changed.event';
 import { CriticalResultsFoundEvent } from 'src/modules/reports/events/critical-results-found.event';
 import { NormalRange } from 'src/modules/panels/domain/panel/value-objects/normal-range.value-object';
 import { ReportSignOffNotAllowedException } from 'src/modules/reports/domain/report/exceptions/report-sign-off-not-allowed.exception';
@@ -43,7 +44,7 @@ export class AmendReportHandler {
     }
 
     const patient = report.printedPatient();
-    const criticalResults = findNewCriticalResults(report, dto.values, patient.sex);
+    const criticalResults = report.recordCriticalResults(findCriticalResults(report, dto.values));
 
     const saved = await this.dataSource.transaction(async (manager) => {
       const previousData = (report.values ?? []).map((v) => ({
@@ -66,7 +67,13 @@ export class AmendReportHandler {
       await manager.update(
         Report,
         { id: reportId },
-        { finalizedBy: signer.id, shareExpiresAt: report.renewShareLink(new Date()) },
+        {
+          finalizedBy: signer.id,
+          shareExpiresAt: report.renewShareLink(new Date()),
+          criticalResults: report.criticalResults,
+          criticalToldAt: report.criticalToldAt,
+          criticalToldBy: report.criticalToldBy,
+        },
       );
 
       await manager.delete(ReportValue, { reportId });
@@ -102,6 +109,7 @@ export class AmendReportHandler {
       });
     });
 
+    this.eventEmitter.emit(ReportChangedEvent.eventName, new ReportChangedEvent(reportId, labId));
     // Only after the results are really stored: an alert must never announce a result that was rolled back.
     if (criticalResults.length > 0) {
       this.eventEmitter.emit(

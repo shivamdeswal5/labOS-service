@@ -1,8 +1,8 @@
 import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import {
-  SIGNATURE_IMAGE_MAX_LENGTH,
-  SIGNATURE_IMAGE_PATTERN,
-} from 'src/modules/labs/domain/profile/signature-image';
+  STORED_IMAGE_MAX_LENGTH,
+  STORED_IMAGE_PATTERN,
+} from 'src/modules/labs/domain/stored-image';
 
 export class UpdateProfileDto {
   @IsOptional()
@@ -17,8 +17,8 @@ export class UpdateProfileDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(SIGNATURE_IMAGE_MAX_LENGTH, { message: 'The signature image is too large.' })
-  @Matches(SIGNATURE_IMAGE_PATTERN, { message: 'The signature must be a PNG or JPEG image.' })
+  @MaxLength(STORED_IMAGE_MAX_LENGTH, { message: 'The signature image is too large.' })
+  @Matches(STORED_IMAGE_PATTERN, { message: 'The signature must be a PNG or JPEG image.' })
   signatureUrl?: string | null;
 
   @IsOptional()

@@ -257,6 +257,16 @@ components:
       type: object
       required: [name, category, price]
       properties:
+        tatMinutes: { type: integer, nullable: true, description: Minutes until the report is ready }
+        cost: { type: number, nullable: true, description: What one test costs the lab }
+        isOffered: { type: boolean, default: true, description: 'false keeps it for old reports only' }
+        needsFasting: { type: boolean, default: false }
+        specimens:
+          type: array
+          description: One entry for each tube or container. Each prints its own sticker
+          items:
+            type: string
+          example: ['Fasting: 2.0 mL sodium fluoride plasma (grey top)', '2 hours after a meal: 2.0 mL sodium fluoride plasma (grey top)']
         name:
           type: string
           example: 'Complete Blood Count (CBC)'
@@ -272,7 +282,18 @@ components:
 
     UpdatePanelDto:
       type: object
+      description: Only what is given changes. Sections, when given, are all of them; one left out is removed.
       properties:
+        tatMinutes: { type: integer, nullable: true, description: Minutes until the report is ready }
+        cost: { type: number, nullable: true, description: What one test costs the lab }
+        isOffered: { type: boolean, default: true, description: 'false keeps it for old reports only' }
+        needsFasting: { type: boolean, default: false }
+        specimens:
+          type: array
+          description: One entry for each tube or container. Each prints its own sticker
+          items:
+            type: string
+          example: ['Fasting: 2.0 mL sodium fluoride plasma (grey top)', '2 hours after a meal: 2.0 mL sodium fluoride plasma (grey top)']
         name:
           type: string
         category:
@@ -351,6 +372,17 @@ components:
     PanelResponse:
       type: object
       properties:
+        tatMinutes: { type: integer, nullable: true, description: Minutes until the report is ready }
+        cost: { type: number, nullable: true, description: What one test costs the lab. Null for people who do not set prices }
+        isOffered: { type: boolean, default: true, description: 'false keeps it for old reports only' }
+        needsFasting: { type: boolean, default: false }
+        doneThisMonth: { type: integer, description: Reports with this test this month }
+        specimens:
+          type: array
+          description: One entry for each tube or container. Each prints its own sticker
+          items:
+            type: string
+          example: ['Fasting: 2.0 mL sodium fluoride plasma (grey top)', '2 hours after a meal: 2.0 mL sodium fluoride plasma (grey top)']
         id:
           type: string
           format: uuid
@@ -430,6 +462,12 @@ components:
     TemplateResponse:
       type: object
       properties:
+        specimens:
+          type: array
+          description: One entry for each tube or container. Each prints its own sticker
+          items:
+            type: string
+          example: ['Fasting: 2.0 mL sodium fluoride plasma (grey top)', '2 hours after a meal: 2.0 mL sodium fluoride plasma (grey top)']
         id:
           type: string
           format: uuid

@@ -1,3 +1,8 @@
+export interface IReportChangedPayload {
+  reportId: string;
+  labId: string;
+}
+
 export interface IReportFinalizedPayload {
   reportId: string;
   labId: string;

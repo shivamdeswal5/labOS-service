@@ -3,7 +3,7 @@ import { rangeForPatient, type RangePatient } from 'src/modules/panels/domain/pa
 import type { TestPanel } from 'src/modules/panels/domain/panel/test-panel.entity';
 
 /** A test panel as it is printed on a report. */
-export interface PrintedPanel extends Pick<TestPanel, 'id' | 'name' | 'category' | 'specimenType'> {
+export interface PrintedPanel extends Pick<TestPanel, 'id' | 'name' | 'category' | 'specimens'> {
   sections: {
     id: string;
     name: string;
@@ -28,7 +28,7 @@ export function toPrintedPanel(panel: TestPanel, patient: RangePatient): Printed
     id: panel.id,
     name: panel.name,
     category: panel.category,
-    specimenType: panel.specimenType,
+    specimens: panel.specimens,
     sections: [...(panel.sections ?? [])].sort(bySortOrder).map((section) => ({
       id: section.id,
       name: section.name,

@@ -4,7 +4,7 @@ import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import { CurrentUser, type AuthenticatedUser } from 'src/modules/shared/decorators/current-user.decorator';
 import { ListInvoicesHandler } from './list-invoices.handler';
 import { ListInvoicesQuery } from './list-invoices.query';
-import { PaymentStatusEnum } from 'src/modules/billing/domain/invoice/enums/payment-status.enum';
+import { ListInvoicesDto } from './list-invoices.dto';
 
 @Controller('invoices')
 export class ListInvoicesController {
@@ -12,14 +12,7 @@ export class ListInvoicesController {
 
   @Roles(...FRONT_DESK_STAFF)
   @Get()
-  async list(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('status') status?: PaymentStatusEnum,
-    @Query('patientId') patientId?: string,
-    @Query('reportId') reportId?: string,
-  ) {
-    return this.handler.execute(
-      new ListInvoicesQuery(user.labId, status, patientId, reportId),
-    );
+  async list(@CurrentUser() user: AuthenticatedUser, @Query() dto: ListInvoicesDto) {
+    return this.handler.execute(new ListInvoicesQuery(user.labId, dto));
   }
 }

@@ -1,9 +1,8 @@
-import { ReportStatusEnum } from 'src/modules/reports/domain/report/enums/report-status.enum';
+import type { ListReportsDto } from './list-reports.dto';
 
 export class ListReportsQuery {
   constructor(
     public readonly labId: string,
-    public readonly status?: ReportStatusEnum,
-    public readonly patientId?: string,
+    public readonly dto: ListReportsDto,
   ) {}
 }

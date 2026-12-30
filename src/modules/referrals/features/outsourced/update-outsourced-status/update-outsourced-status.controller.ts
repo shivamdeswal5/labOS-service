@@ -18,7 +18,7 @@ export class UpdateOutsourcedStatusController {
     @Body() dto: UpdateOutsourcedStatusDto,
   ) {
     return this.handler.execute(
-      new UpdateOutsourcedStatusCommand(id, user.labId, dto),
+      new UpdateOutsourcedStatusCommand(id, user.labId, user.profile.id, dto),
     );
   }
 }

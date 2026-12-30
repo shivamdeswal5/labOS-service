@@ -18,7 +18,7 @@ export class RecordPaymentController {
     @Body() dto: RecordPaymentDto,
   ) {
     return this.handler.execute(
-      new RecordPaymentCommand(id, user.labId, dto),
+      new RecordPaymentCommand(id, user.labId, user.profile.id, dto),
     );
   }
 }

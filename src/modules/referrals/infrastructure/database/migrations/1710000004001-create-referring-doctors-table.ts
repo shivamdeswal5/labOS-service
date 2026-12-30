@@ -12,8 +12,6 @@ export class CreateReferringDoctorsTable1710000004001 implements MigrationInterf
         "clinic" text,
         "phone" varchar(20),
         "email" varchar(255),
-        "commission_type" smallint NOT NULL DEFAULT 0,
-        "commission_value" numeric(10,2) NOT NULL DEFAULT 0,
         "notes" text,
         "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),

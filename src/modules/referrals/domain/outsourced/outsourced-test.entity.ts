@@ -1,4 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { Profile } from 'src/modules/labs/domain/profile/profile.entity';
 import { Report } from 'src/modules/reports/domain/report/report.entity';
 import { BaseDomainEntity } from 'src/modules/shared/domain/base.entity';
 import { createEnumTransformer } from 'src/modules/shared/infrastructure/database/transformers/enum.transformer';
@@ -51,6 +52,14 @@ export class OutsourcedTest extends BaseDomainEntity {
 
   @Column({ type: 'timestamptz', name: 'received_at', nullable: true })
   receivedAt: Date | null;
+
+  /** Profile of the person who typed in the result, after checking the name on the other lab's report. */
+  @Column({ type: 'uuid', name: 'received_by', nullable: true })
+  receivedBy: string | null;
+
+  @ManyToOne(() => Profile, { nullable: true })
+  @JoinColumn({ name: 'received_by' })
+  receiver: Profile | null;
 
   /** Internal. Never printed or sent to the patient. */
   @Column({ type: 'text', nullable: true })

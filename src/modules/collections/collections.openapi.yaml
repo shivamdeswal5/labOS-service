@@ -11,31 +11,50 @@ paths:
   /collections:
     get:
       tags: [Collections]
-      summary: List home sample collection requests
+      summary: List the home visits of a day, in the order of their time
       security:
         - BearerAuth: []
       parameters:
-        - name: status
+        - name: search
           in: query
           required: false
           schema:
             type: string
-            enum: [SCHEDULED, ASSIGNED, IN_TRANSIT, COLLECTED, CANCELLED]
-        - name: date
+            maxLength: 100
+        - name: day
           in: query
           required: false
+          description: >-
+            TODAY also has the visits of earlier days whose sample is not registered yet. Not used together with search:
+            a search looks through every day.
           schema:
             type: string
-            format: date
+            enum: [TODAY, TOMORROW, LATER]
+            default: TODAY
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: List of collection requests
+          description: One page, and how many there are in all
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CollectionResponse'
+                type: object
+                required: [data, total]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CollectionResponse'
+                  total:
+                    type: integer
+                  countByDay:
+                    type: object
+                    description: Without cancelled visits
+                    properties:
+                      TODAY: { type: integer }
+                      TOMORROW: { type: integer }
+                      LATER: { type: integer }
     post:
       tags: [Collections]
       summary: Book a home sample collection request
@@ -95,11 +114,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [phlebotomistId]
+              required: [phlebotomistId, phlebotomistName]
               properties:
                 phlebotomistId:
                   type: string
                   format: uuid
+                phlebotomistName:
+                  type: string
       responses:
         '200':
           description: Phlebotomist assigned
@@ -107,7 +128,7 @@ paths:
   /collections/{id}/status:
     patch:
       tags: [Collections]
-      summary: Update collection status (e.g. COLLECTED with tube barcodes)
+      summary: The next step of a visit. Steps cannot be skipped.
       security:
         - BearerAuth: []
       parameters:
@@ -127,13 +148,29 @@ paths:
               properties:
                 status:
                   type: string
-                  enum: [SCHEDULED, ASSIGNED, IN_TRANSIT, COLLECTED, CANCELLED]
-                tubeBarcodes:
+                  enum: [IN_TRANSIT, SAMPLE_COLLECTED, DELIVERED_TO_LAB]
+                samples:
                   type: array
+                  description: Required with SAMPLE_COLLECTED. Every label number is different.
                   items:
-                    type: string
-                notes:
+                    type: object
+                    required: [specimen, barcode]
+                    properties:
+                      specimen: { type: string, example: '2.0 mL EDTA whole blood (purple top)' }
+                      barcode: { type: string, example: 'LB-2207' }
+                isFastingConfirmed:
+                  type: boolean
+                  description: Required with SAMPLE_COLLECTED when the visit needs fasting. False means they had eaten.
+                advanceAmount:
+                  type: number
+                  description: Money taken at the door. It becomes a payment when the sample is registered.
+                advanceMethod:
                   type: string
+                  enum: [CASH, UPI, CARD, NET_BANKING, OTHER]
+                missingSampleIds:
+                  type: array
+                  description: With DELIVERED_TO_LAB. The tubes that did not arrive.
+                  items: { type: string, format: uuid }
       responses:
         '200':
           description: Status updated
@@ -157,9 +194,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [reason]
+              required: [cancellationReason]
               properties:
-                reason:
+                cancellationReason:
                   type: string
                   example: 'Patient requested rescheduling to next week'
       responses:
@@ -167,6 +204,25 @@ paths:
           description: Collection cancelled
 
 components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Counted from 1. A page past the end answers with the last one.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 25
   securitySchemes:
     BearerAuth:
       type: http
@@ -175,57 +231,48 @@ components:
   schemas:
     CreateCollectionDto:
       type: object
-      required: [patientName, patientPhone, address, scheduledDate, timeSlot]
-      properties:
-        patientName:
-          type: string
-          example: 'Sunita Verma'
-        patientPhone:
-          type: string
-          example: '+919812999999'
-        patientId:
-          type: string
-          format: uuid
-        address:
-          type: string
-          example: 'Plot 12, Sector 14, Rohtak'
-        scheduledDate:
-          type: string
-          format: date
-        timeSlot:
-          type: string
-          example: '08:00 - 09:30 AM'
-        notes:
-          type: string
-          example: 'Fasting sample required for Lipid profile'
+      required: [patientName, patientPhone, address, preferredDate, timeSlot]
+      properties: &booking
+        patientId: { type: string, format: uuid, nullable: true }
+        patientName: { type: string }
+        patientPhone: { type: string }
+        patientAge: { type: string, nullable: true, example: '27 YRS' }
+        patientSex: { type: string, enum: [MALE, FEMALE, OTHER] }
+        address: { type: string }
+        preferredDate: { type: string, format: date }
+        timeSlot: { type: string, example: '07:30-08:30', description: From and to on the 24-hour clock }
+        isFastingRequired: { type: boolean }
+        testNames: { type: array, items: { type: string } }
+        specialInstructions: { type: string, nullable: true }
+        assignedPhlebotomistId: { type: string, format: uuid, nullable: true }
+        assignedPhlebotomistName: { type: string, nullable: true }
 
     CollectionResponse:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
-        patientName:
-          type: string
-        patientPhone:
-          type: string
-        address:
-          type: string
-        scheduledDate:
-          type: string
-          format: date
-        timeSlot:
-          type: string
+        <<: *booking
+        id: { type: string, format: uuid }
+        requestNumber: { type: string }
         status:
           type: string
-          enum: [SCHEDULED, ASSIGNED, IN_TRANSIT, COLLECTED, CANCELLED]
-        phlebotomistId:
-          type: string
-          format: uuid
-        tubeBarcodes:
+          enum: [REQUESTED, ASSIGNED, IN_TRANSIT, SAMPLE_COLLECTED, DELIVERED_TO_LAB, CANCELLED]
+        assignedAt: { type: string, format: date-time, nullable: true }
+        leftAt: { type: string, format: date-time, nullable: true }
+        collectedAt: { type: string, format: date-time, nullable: true }
+        deliveredToLabAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        cancellationReason: { type: string, nullable: true }
+        isFastingConfirmed: { type: boolean, nullable: true }
+        advanceAmount: { type: string, nullable: true, example: '200.00' }
+        advanceMethod: { type: string, nullable: true }
+        reportId: { type: string, format: uuid, nullable: true, description: Set when the sample is registered }
+        samples:
           type: array
           items:
-            type: string
-        createdAt:
-          type: string
-          format: date-time
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              specimen: { type: string }
+              barcode: { type: string }
+              isMissing: { type: boolean }
+        createdAt: { type: string, format: date-time }

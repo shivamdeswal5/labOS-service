@@ -1,6 +1,7 @@
 import type { Lab } from 'src/modules/labs/domain/lab/lab.entity';
 import type { ReferringDoctor } from 'src/modules/referrals/domain/doctor/referring-doctor.entity';
 import type { OutsourcedTest } from 'src/modules/referrals/domain/outsourced/outsourced-test.entity';
+import { toPrintedOutsourcedTest } from 'src/modules/reports/domain/report/printed-outsourced-test';
 import type { Report } from 'src/modules/reports/domain/report/report.entity';
 
 /**
@@ -28,6 +29,7 @@ export function toSharedReportResponse(report: Report, lab: Lab, referringDoctor
       phoneNumbers: lab.phoneNumbers,
       accentColor: lab.accentColor,
       tagline: lab.tagline,
+      logoUrl: lab.logoUrl,
       footerNote: lab.footerNote,
       printSettings: lab.printSettings,
     },
@@ -57,14 +59,5 @@ export function toSharedReportResponse(report: Report, lab: Lab, referringDoctor
     })),
   };
 }
-
-/** What a patient may see of a send-out: never its cost, courier or internal notes. */
-const toPrintedOutsourcedTest = (test: OutsourcedTest) => ({
-  id: test.id,
-  testName: test.testName,
-  referenceLabName: test.referenceLabName,
-  resultSummary: test.resultSummary,
-  receivedAt: test.receivedAt,
-});
 
 export type SharedReportResponse = ReturnType<typeof toSharedReportResponse>;

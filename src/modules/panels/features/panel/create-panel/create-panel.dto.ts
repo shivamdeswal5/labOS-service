@@ -1,5 +1,7 @@
 import {
+  ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -29,10 +31,14 @@ export class CreatePanelDto {
   @MaxLength(30)
   code?: string | null;
 
+  /** One entry for each tube or container. */
   @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  specimenType?: string | null;
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @MaxLength(200, { each: true })
+  specimens?: string[];
 
   @IsOptional()
   @IsInt()
@@ -43,6 +49,19 @@ export class CreatePanelDto {
   @IsNumber()
   @Min(0)
   price: number = 0;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  cost?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isOffered?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  needsFasting?: boolean;
 
   @IsOptional()
   @IsInt()

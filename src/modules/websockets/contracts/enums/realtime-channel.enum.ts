@@ -1,7 +1,6 @@
 export enum RealtimeChannelEnum {
-  REPORT_CREATED = 'report:created',
+  REPORT_CHANGED = 'report:changed',
   REPORT_FINALIZED = 'report:finalized',
-  REPORT_AMENDED = 'report:amended',
   COLLECTION_CREATED = 'collection:created',
   COLLECTION_ASSIGNED = 'collection:assigned',
   COLLECTION_STATUS_UPDATED = 'collection:status_updated',

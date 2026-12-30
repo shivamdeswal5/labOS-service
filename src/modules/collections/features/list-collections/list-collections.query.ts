@@ -1,11 +1,8 @@
-import { CollectionStatusEnum } from '../../domain/collection/enums/collection-status.enum';
+import type { ListCollectionsDto } from './list-collections.dto';
 
 export class ListCollectionsQuery {
   constructor(
     public readonly labId: string,
-    public readonly status?: CollectionStatusEnum,
-    public readonly phlebotomistId?: string,
-    public readonly preferredDate?: string,
-    public readonly patientPhone?: string,
+    public readonly dto: ListCollectionsDto,
   ) {}
 }

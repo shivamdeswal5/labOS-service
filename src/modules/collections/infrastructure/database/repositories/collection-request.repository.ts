@@ -4,12 +4,18 @@ import { Repository } from 'typeorm';
 import { CollectionRequest } from 'src/modules/collections/domain/collection/collection-request.entity';
 import {
   ICollectionRequestRepository,
-  FindCollectionsFilter,
+  type FindCollectionsFilter,
 } from 'src/modules/collections/domain/collection/interfaces/collection-request-repository.interface';
-import {
-  CollectionStatusEnum,
-  CollectionStatusEnumMapper,
-} from 'src/modules/collections/domain/collection/enums/collection-status.enum';
+import { VisitDayEnum } from 'src/modules/collections/domain/collection/enums/visit-day.enum';
+import type { Page, PageRequest } from 'src/modules/shared/domain/common/page';
+import { containing, fetchPage } from 'src/modules/shared/infrastructure/database/queries/list-queries';
+
+/** Status 4 is "at the lab", 5 "cancelled". An earlier visit stays under today until its sample is registered. */
+const ON_DAY: Record<VisitDayEnum, string> = {
+  [VisitDayEnum.TODAY]: '(cr.preferred_date = CAST(:today AS date) OR (cr.preferred_date < CAST(:today AS date) AND (cr.status < 4 OR (cr.status = 4 AND cr.report_id IS NULL))))',
+  [VisitDayEnum.TOMORROW]: 'cr.preferred_date = CAST(:today AS date) + 1',
+  [VisitDayEnum.LATER]: 'cr.preferred_date > CAST(:today AS date) + 1',
+};
 
 @Injectable()
 export class CollectionRequestRepository
@@ -26,48 +32,35 @@ export class CollectionRequestRepository
     });
   }
 
-  async findByLabId(
-    labId: string,
-    filter?: FindCollectionsFilter,
-  ): Promise<CollectionRequest[]> {
-    const qb = this.repo
+  async findPage(labId: string, { search, day }: FindCollectionsFilter, today: string, page: PageRequest): Promise<Page<CollectionRequest>> {
+    const query = this.repo
       .createQueryBuilder('cr')
       .leftJoinAndSelect('cr.samples', 'samples')
       .where('cr.lab_id = :labId', { labId })
-      .andWhere('cr.deleted_at IS NULL');
+      .orderBy('cr.preferredDate', search ? 'DESC' : 'ASC')
+      .addOrderBy('cr.timeSlot')
+      .addOrderBy('cr.createdAt');
 
-    if (filter?.status !== undefined) {
-      const statusVal =
-        typeof filter.status === 'string'
-          ? (CollectionStatusEnumMapper[
-              filter.status as CollectionStatusEnum
-            ] ?? filter.status)
-          : filter.status;
-      qb.andWhere('cr.status = :status', { status: statusVal });
+    if (search) {
+      query.andWhere(
+        `(cr.request_number ILIKE :search OR cr.patient_name ILIKE :search OR cr.patient_phone ILIKE :search
+          OR cr.address ILIKE :search OR cr.assigned_phlebotomist_name ILIKE :search)`,
+        { search: containing(search) },
+      );
+    } else {
+      query.andWhere(ON_DAY[day], { today });
     }
+    return fetchPage(query, page);
+  }
 
-    if (filter?.phlebotomistId) {
-      qb.andWhere('cr.assigned_phlebotomist_id = :phlebotomistId', {
-        phlebotomistId: filter.phlebotomistId,
-      });
-    }
-
-    if (filter?.preferredDate) {
-      qb.andWhere('cr.preferred_date = :preferredDate', {
-        preferredDate: filter.preferredDate,
-      });
-    }
-
-    if (filter?.patientPhone) {
-      qb.andWhere('cr.patient_phone LIKE :patientPhone', {
-        patientPhone: `%${filter.patientPhone}%`,
-      });
-    }
-
-    return qb
-      .orderBy('cr.preferred_date', 'DESC')
-      .addOrderBy('cr.created_at', 'DESC')
-      .getMany();
+  async countByDay(labId: string, today: string): Promise<Record<VisitDayEnum, number>> {
+    const query = this.repo
+      .createQueryBuilder('cr')
+      .select([])
+      .where('cr.lab_id = :labId AND cr.status <> 5', { labId })
+      .setParameters({ today });
+    for (const day of Object.values(VisitDayEnum)) query.addSelect(`COUNT(*) FILTER (WHERE ${ON_DAY[day]})::int`, day);
+    return (await query.getRawOne<Record<VisitDayEnum, number>>())!;
   }
 
   async save(collection: CollectionRequest): Promise<CollectionRequest> {

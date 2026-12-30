@@ -146,6 +146,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProfileResponse'
 
+  /labs/members/{id}:
+    patch:
+      tags: [Staff]
+      summary: Change a person, remove them from the lab, or let them back in (owner only)
+      description: >
+        Only what is given changes. A removed person is kept, because old reports and payments carry their name. From
+        that moment every request with their token is refused (403) and they cannot sign in. The owner's role and access
+        cannot be changed.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberDto'
+      responses:
+        '200':
+          description: The person as saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          description: The role or access of the owner
+        '404':
+          description: No such person in this lab
+
 components:
   securitySchemes:
     BearerAuth:
@@ -194,7 +227,9 @@ components:
             type: string
         logoUrl:
           type: string
-          format: uri
+          nullable: true
+          maxLength: 80000
+          description: The picture itself, as data:image/png or image/jpeg in base64. A web address is refused.
         tagline:
           type: string
         accentColor:
@@ -215,7 +250,18 @@ components:
           example: 'MD (Pathology), DCP'
         signatureUrl:
           type: string
-          format: uri
+          nullable: true
+          maxLength: 80000
+          description: The picture itself, as data:image/png or image/jpeg in base64. A web address is refused.
+
+    UpdateMemberDto:
+      type: object
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 100 }
+        role: { type: string, enum: [TECHNICIAN, PATHOLOGIST, PHLEBOTOMIST] }
+        qualification: { type: string, nullable: true, maxLength: 100 }
+        councilRegistrationNumber: { type: string, nullable: true, maxLength: 50 }
+        hasAccess: { type: boolean, description: 'false removes the person, true lets them back in' }
 
     InviteMemberDto:
       type: object
@@ -227,9 +273,8 @@ components:
         fullName:
           type: string
         role:
-          type: integer
-          enum: [0, 1, 2]
-          description: '0 = OWNER, 1 = TECHNICIAN, 2 = PATHOLOGIST'
+          type: string
+          enum: [TECHNICIAN, PATHOLOGIST, PHLEBOTOMIST]
 
     LabResponse:
       type: object
@@ -275,11 +320,21 @@ components:
           type: string
         role:
           type: string
-          enum: [OWNER, TECHNICIAN, PATHOLOGIST]
+          enum: [OWNER, TECHNICIAN, PATHOLOGIST, PHLEBOTOMIST]
         qualification:
           type: string
+        councilRegistrationNumber:
+          type: string
+          nullable: true
         signatureUrl:
           type: string
+          nullable: true
+          description: The picture itself (data:image/png or jpeg)
+        removedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Set when the person was removed from the lab
         createdAt:
           type: string
           format: date-time

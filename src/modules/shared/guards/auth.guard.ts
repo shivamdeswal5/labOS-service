@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -47,6 +48,10 @@ export class AuthGuard implements CanActivate {
     }
 
     const profile = await this.profileRepository.findById(supabaseUser.id);
+
+    if (profile?.removedAt) {
+      throw new ForbiddenException('You were removed from this lab. Ask the owner if this is a mistake.');
+    }
 
     request.user = {
       id: supabaseUser.id,

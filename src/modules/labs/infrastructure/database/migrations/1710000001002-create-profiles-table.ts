@@ -13,6 +13,7 @@ export class CreateProfilesTable1710000001002 implements MigrationInterface {
         "qualification" varchar(100),
         "signature_url" text,
         "council_registration_number" text,
+        "removed_at" TIMESTAMP WITH TIME ZONE,
         "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         "version" integer NOT NULL DEFAULT 1,

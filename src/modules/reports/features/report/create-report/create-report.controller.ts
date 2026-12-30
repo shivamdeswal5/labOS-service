@@ -25,6 +25,6 @@ export class CreateReportController {
         'No laboratory associated with this account. Please complete onboarding first.',
       );
     }
-    return this.handler.execute(new CreateReportCommand(user.labId, dto));
+    return this.handler.execute(new CreateReportCommand(user.labId, user.profile.id, dto));
   }
 }

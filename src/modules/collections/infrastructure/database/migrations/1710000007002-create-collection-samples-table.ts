@@ -10,9 +10,9 @@ export class CreateCollectionSamplesTable1710000007002
       CREATE TABLE IF NOT EXISTS "collection_samples" (
         "id" uuid NOT NULL DEFAULT gen_random_uuid(),
         "collection_request_id" uuid NOT NULL,
-        "tube_type" varchar(50) NOT NULL DEFAULT 'EDTA',
+        "specimen" text NOT NULL,
         "barcode" varchar(100) NOT NULL,
-        "notes" text,
+        "is_missing" boolean NOT NULL DEFAULT false,
         "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         "deleted_at" TIMESTAMP WITH TIME ZONE,

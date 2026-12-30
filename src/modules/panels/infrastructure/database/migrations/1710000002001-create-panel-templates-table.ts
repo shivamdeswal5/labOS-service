@@ -10,7 +10,7 @@ export class CreatePanelTemplatesTable1710000002001 implements MigrationInterfac
         "name" text NOT NULL,
         "category" text NOT NULL,
         "code" varchar(30),
-        "specimen_type" text,
+        "specimens" text[] NOT NULL DEFAULT '{}',
         "tat_minutes" integer,
         "description" text,
         "default_price" numeric(10,2) NOT NULL DEFAULT '0.00',

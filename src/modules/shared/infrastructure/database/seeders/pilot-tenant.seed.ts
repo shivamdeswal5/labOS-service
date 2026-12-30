@@ -16,14 +16,10 @@ import { ReportStatusEnum } from 'src/modules/reports/domain/report/enums/report
 import { SampleStatusEnum } from 'src/modules/reports/domain/report/enums/sample-status.enum';
 import { SexEnum } from 'src/modules/shared/domain/enums/sex.enum';
 import { ReferringDoctor } from 'src/modules/referrals/domain/doctor/referring-doctor.entity';
-import { CommissionTypeEnum } from 'src/modules/referrals/domain/doctor/enums/commission-type.enum';
-import { DoctorCommissionLedger } from 'src/modules/referrals/domain/commission/doctor-commission-ledger.entity';
-import { CommissionStatusEnum } from 'src/modules/referrals/domain/commission/enums/commission-status.enum';
 import { OutsourcedTest } from 'src/modules/referrals/domain/outsourced/outsourced-test.entity';
 import { OutsourcedTestStatusEnum } from 'src/modules/referrals/domain/outsourced/enums/outsourced-test-status.enum';
 import { Invoice } from 'src/modules/billing/domain/invoice/invoice.entity';
 import { InvoiceItem } from 'src/modules/billing/domain/invoice/invoice-item.entity';
-import { PaymentStatusEnum } from 'src/modules/billing/domain/invoice/enums/payment-status.enum';
 import { PaymentMethodEnum } from 'src/modules/billing/domain/invoice/enums/payment-method.enum';
 import { Expense } from 'src/modules/billing/domain/expense/expense.entity';
 import { ExpenseCategoryEnum } from 'src/modules/billing/domain/expense/enums/expense-category.enum';
@@ -33,6 +29,7 @@ import { NotificationTypeEnum } from 'src/modules/notifications/domain/notificat
 import { NotificationStatusEnum } from 'src/modules/notifications/domain/notification/enums/notification-status.enum';
 import { RecipientTypeEnum } from 'src/modules/notifications/domain/notification/enums/recipient-type.enum';
 import { CollectionRequest } from 'src/modules/collections/domain/collection/collection-request.entity';
+import { labDate } from 'src/modules/shared/domain/lab-day';
 import { CollectionStatusEnum } from 'src/modules/collections/domain/collection/enums/collection-status.enum';
 
 const logger = new Logger('PilotTenantSeeder');
@@ -53,7 +50,6 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
   const reportPanelRepo = dataSource.getRepository(ReportPanel);
   const reportValueRepo = dataSource.getRepository(ReportValue);
   const doctorRepo = dataSource.getRepository(ReferringDoctor);
-  const ledgerRepo = dataSource.getRepository(DoctorCommissionLedger);
   const outsourcedRepo = dataSource.getRepository(OutsourcedTest);
   const invoiceRepo = dataSource.getRepository(Invoice);
   const invoiceItemRepo = dataSource.getRepository(InvoiceItem);
@@ -115,7 +111,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
         name: t.name,
         category: t.category,
         price: t.defaultPrice,
-        specimenType: t.specimenType,
+        specimens: t.specimens,
         tatMinutes: t.tatMinutes,
         sortOrder: i + 1,
       });
@@ -206,8 +202,6 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       name: 'Dr. A. K. Mehra, MBBS, MD (Medicine)',
       clinic: 'Mehra Medicare & Heart Center, Main Bazaar, Barara',
       phone: '+91 98112 34567',
-      commissionType: CommissionTypeEnum.PERCENTAGE,
-      commissionValue: 10,
     });
     await doctorRepo.save(docMehra);
   }
@@ -221,8 +215,6 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       name: 'Dr. Sonia Gupta, MBBS, DGO (Obstetrics & Gynecology)',
       clinic: 'Gupta Maternity Clinic, Station Road, Barara',
       phone: '+91 98960 41234',
-      commissionType: CommissionTypeEnum.PERCENTAGE,
-      commissionValue: 15,
     });
     await doctorRepo.save(docGupta);
   }
@@ -236,8 +228,6 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       name: 'Dr. Vikram Sethi, MBBS, MS (Orthopedics)',
       clinic: 'Sethi Bone & Joint Clinic, Jagadhri Road, Barara',
       phone: '+91 94160 55821',
-      commissionType: CommissionTypeEnum.FLAT,
-      commissionValue: 200,
     });
     await doctorRepo.save(docSethi);
   }
@@ -359,6 +349,18 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
     logger.log('Seeded current follow-up report (R-20260924-0001) for Rajesh Kumar.');
   }
 
+  // Like every signed report, both keep their own copy of the patient and of the ranges that applied.
+  for (const id of [REPORT_V1_ID, REPORT_V2_ID]) {
+    const report = await reportRepo.findOne({
+      where: { id },
+      relations: { patient: true, reportPanels: { panel: { sections: { parameters: true } } } },
+    });
+    if (!report || report.signedPanels) continue;
+    const signedPanels = report.printedPanels();
+    const signedPatient = report.printedPatient();
+    await reportRepo.update(id, { signedPanels, signedPatient, createdAt: report.sampleCollectedAt ?? report.createdAt } as object);
+  }
+
   // ───────────────────────────────────────────────────────────────────────────
   // 7. INVOICES & REVENUE
   // ───────────────────────────────────────────────────────────────────────────
@@ -374,13 +376,15 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       subtotal: 1000,
       discount: 0,
       totalAmount: 1000,
-      paidAmount: 1000,
-      paymentStatus: PaymentStatusEnum.PAID,
+    });
+    const payment01 = inv01.takePayment({
+      amount: 1000,
       paymentMethod: PaymentMethodEnum.UPI,
       paidAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
-      notes: 'Paid via PhonePe UPI. Ref: UPI/62918841029',
+      takenBy: null,
+      note: 'PhonePe, UPI/62918841029',
     });
-    await invoiceRepo.save(inv01);
+    await dataSource.manager.save([inv01, payment01]);
 
     await invoiceItemRepo.save([
       invoiceItemRepo.create({
@@ -412,13 +416,15 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       subtotal: 350,
       discount: 0,
       totalAmount: 350,
-      paidAmount: 350,
-      paymentStatus: PaymentStatusEnum.PAID,
+    });
+    const payment02 = inv02.takePayment({
+      amount: 350,
       paymentMethod: PaymentMethodEnum.CASH,
       paidAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
-      notes: 'Cash in register voucher #8849',
+      takenBy: null,
+      note: 'Voucher #8849',
     });
-    await invoiceRepo.save(inv02);
+    await dataSource.manager.save([inv02, payment02]);
 
     await invoiceItemRepo.save(
       invoiceItemRepo.create({
@@ -553,59 +559,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
   logger.log('Verified outsourced send-outs.');
 
   // ───────────────────────────────────────────────────────────────────────────
-  // 10. DOCTOR COMMISSION LEDGER RECORDS
-  // ───────────────────────────────────────────────────────────────────────────
-  const ledgerEntries = [
-    {
-      id: 'a1010000-0000-4000-8000-000000000001',
-      doctorId: DOCTOR_MEHRA_ID,
-      reportId: REPORT_V2_ID,
-      amount: 100,
-      status: CommissionStatusEnum.PENDING,
-      notes: '10% on CBC (₹350) + KFT (₹650) for Rajesh Kumar (#R-20260924-0001)',
-    },
-    {
-      id: 'a1010000-0000-4000-8000-000000000002',
-      doctorId: DOCTOR_MEHRA_ID,
-      reportId: null,
-      amount: 350,
-      status: CommissionStatusEnum.SETTLED,
-      settledAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-      notes: 'Settled via NEFT Ref: N384910219 (TDS 194H compliant)',
-    },
-    {
-      id: 'a1010000-0000-4000-8000-000000000003',
-      doctorId: DOCTOR_GUPTA_ID,
-      reportId: null,
-      amount: 450,
-      status: CommissionStatusEnum.PENDING,
-      notes: '15% on Antenatal Screening panels',
-    },
-    {
-      id: 'a1010000-0000-4000-8000-000000000004',
-      doctorId: DOCTOR_SETHI_ID,
-      reportId: null,
-      amount: 400,
-      status: CommissionStatusEnum.PENDING,
-      notes: 'Flat ₹200/pt for 2 Ortho cases',
-    },
-  ];
-
-  for (const led of ledgerEntries) {
-    const existing = await ledgerRepo.findOne({ where: { id: led.id } });
-    if (!existing) {
-      await ledgerRepo.save(
-        ledgerRepo.create({
-          ...led,
-          labId: PILOT_LAB_ID,
-        }),
-      );
-    }
-  }
-  logger.log('Verified doctor commission ledger.');
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // 11. HOME COLLECTIONS / PHLEBOTOMY WORKSTATION
+  // 10. HOME COLLECTIONS / PHLEBOTOMY WORKSTATION
   // ───────────────────────────────────────────────────────────────────────────
   const collections = [
     {
@@ -617,10 +571,10 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       patientAge: '45 Y',
       patientSex: SexEnum.MALE,
       address: 'Ward 4, Near Water Tank, Barara (Opposite Mehra Hospital)',
-      preferredDate: new Date(),
-      timeSlot: '07:30 AM - 08:30 AM',
+      preferredDate: labDate(new Date()),
+      timeSlot: '07:30-08:30',
       status: CollectionStatusEnum.REQUESTED,
-      notes: 'Fasting blood draw for repeat Blood Sugar & Lipid Profile.',
+      specialInstructions: 'Fasting blood draw for repeat Blood Sugar & Lipid Profile.',
     },
     {
       id: 'f2010000-0000-4000-8000-000000000002',
@@ -631,10 +585,10 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
       patientAge: '82 Y',
       patientSex: SexEnum.FEMALE,
       address: 'House #14, Railway Road, Barara',
-      preferredDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
-      timeSlot: '06:30 AM - 07:30 AM',
+      preferredDate: labDate(new Date(Date.now() - 1 * 24 * 60 * 60 * 1000)),
+      timeSlot: '06:30-07:30',
       status: CollectionStatusEnum.SAMPLE_COLLECTED,
-      notes: 'Bedridden geriatric patient. Complete hemogram and serum electrolytes collected.',
+      specialInstructions: 'Bedridden geriatric patient. Complete hemogram and serum electrolytes collected.',
     },
   ];
 
@@ -652,7 +606,7 @@ export async function seedPilotTenant(dataSource: DataSource): Promise<void> {
   logger.log('Verified home collection bookings.');
 
   // ───────────────────────────────────────────────────────────────────────────
-  // 12. NOTIFICATION DISPATCH TELEMETRY
+  // 11. NOTIFICATION DISPATCH TELEMETRY
   // ───────────────────────────────────────────────────────────────────────────
   const notifLogs = [
     {

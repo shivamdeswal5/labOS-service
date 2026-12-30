@@ -9,6 +9,9 @@ import { SupabaseService } from 'src/modules/shared/infrastructure/supabase/supa
 /** Where a staff member lands after opening their link: they choose a password, then use the app. */
 export const SET_PASSWORD_PATH = '/auth/set-password';
 
+/** Supabase has no "forever": 100 years. */
+const BANNED_FOR_GOOD = '876000h';
+
 export interface InvitedStaffAccount {
   userId: string;
   inviteLink: string;
@@ -69,6 +72,20 @@ export class StaffAccountService {
       throw new ExternalServiceUnavailableException('Account service');
     }
     return this.buildLink(data.properties.hashed_token, 'magiclink');
+  }
+
+  /**
+   * Stops or allows signing in with this account. When stopping fails it is only logged: the API refuses a
+   * removed person anyway, because the auth guard reads their profile on every request.
+   */
+  async setSignInAllowed(userId: string, isAllowed: boolean): Promise<void> {
+    const { error } = await this.supabaseService
+      .getClient()
+      .auth.admin.updateUserById(userId, { ban_duration: isAllowed ? 'none' : BANNED_FOR_GOOD });
+    if (error) {
+      this.logger.error(`Supabase could not change sign-in for ${userId}: ${error.message}`);
+      if (isAllowed) throw new ExternalServiceUnavailableException('Account service');
+    }
   }
 
   /** Removes an account created moments ago, when saving its profile failed. Never hides the original error. */

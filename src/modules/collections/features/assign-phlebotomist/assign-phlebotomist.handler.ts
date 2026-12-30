@@ -6,9 +6,7 @@ import {
   COLLECTION_REQUEST_REPOSITORY,
 } from '../../domain/collection/interfaces/collection-request-repository.interface';
 import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/entity-not-found.exception';
-import { DomainValidationException } from 'src/modules/shared/domain/exceptions/domain-validation.exception';
 import { CollectionRequest } from '../../domain/collection/collection-request.entity';
-import { CollectionStatusEnum } from '../../domain/collection/enums/collection-status.enum';
 import { CollectionAssignedEvent } from '../../events/collection-assigned.event';
 
 @Injectable()
@@ -29,22 +27,7 @@ export class AssignPhlebotomistHandler {
       throw new EntityNotFoundException('CollectionRequest', id);
     }
 
-    if (
-      collection.status === CollectionStatusEnum.DELIVERED_TO_LAB ||
-      collection.status === CollectionStatusEnum.CANCELLED
-    ) {
-      throw new DomainValidationException(
-        `Cannot assign phlebotomist to a collection that is already ${collection.status}`,
-      );
-    }
-
-    collection.assignedPhlebotomistId = dto.phlebotomistId;
-    collection.assignedPhlebotomistName = dto.phlebotomistName;
-
-    if (collection.status === CollectionStatusEnum.REQUESTED) {
-      collection.status = CollectionStatusEnum.ASSIGNED;
-    }
-
+    collection.assignTo({ id: dto.phlebotomistId, name: dto.phlebotomistName }, new Date());
     const saved = await this.repo.save(collection);
 
     this.eventEmitter.emit(

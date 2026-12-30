@@ -1,8 +1,8 @@
-import { IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 import { PaymentMethodEnum } from 'src/modules/billing/domain/invoice/enums/payment-method.enum';
 
 export class RecordPaymentDto {
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01, { message: 'Payment amount must be greater than 0' })
   amount: number;
 
@@ -11,5 +11,6 @@ export class RecordPaymentDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   notes?: string;
 }

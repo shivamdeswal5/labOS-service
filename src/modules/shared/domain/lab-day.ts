@@ -10,3 +10,10 @@ export function labDate(now: Date): string {
 export function startOfLabDay(now: Date): Date {
   return new Date(`${labDate(now)}T00:00:00+05:30`);
 }
+
+/** The moment a calendar month began at the lab: this month, or `monthsAgo` before it. */
+export function startOfLabMonth(now: Date, monthsAgo = 0): Date {
+  const [year, month] = labDate(now).split('-').map(Number);
+  const first = new Date(Date.UTC(year, month - 1 - monthsAgo, 1)).toISOString().slice(0, 10);
+  return new Date(`${first}T00:00:00+05:30`);
+}

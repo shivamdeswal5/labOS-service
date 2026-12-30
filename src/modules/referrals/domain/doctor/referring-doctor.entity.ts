@@ -1,11 +1,5 @@
-import { Entity, Column, Index, OneToMany } from 'typeorm';
+import { Entity, Column, Index } from 'typeorm';
 import { BaseDomainEntity } from 'src/modules/shared/domain/base.entity';
-import { createEnumTransformer } from 'src/modules/shared/infrastructure/database/transformers/enum.transformer';
-import {
-  CommissionTypeEnum,
-  CommissionTypeEnumMapper,
-} from './enums/commission-type.enum';
-import { DoctorCommissionLedger } from '../commission/doctor-commission-ledger.entity';
 
 @Entity('referring_doctors')
 @Index(['labId', 'name'])
@@ -26,30 +20,6 @@ export class ReferringDoctor extends BaseDomainEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   email: string | null;
 
-  @Column({
-    type: 'smallint',
-    name: 'commission_type',
-    transformer: createEnumTransformer(CommissionTypeEnumMapper, CommissionTypeEnum),
-    default: 0,
-  })
-  commissionType: CommissionTypeEnum;
-
-  @Column({
-    type: 'decimal',
-    precision: 10,
-    scale: 2,
-    name: 'commission_value',
-    default: 0,
-  })
-  commissionValue: number;
-
   @Column({ type: 'text', nullable: true })
   notes: string | null;
-
-  @OneToMany(() => DoctorCommissionLedger, (ledger) => ledger.doctor)
-  commissionLedgers: DoctorCommissionLedger[];
-
-  pendingAmount?: number;
-  settledAmount?: number;
-  activeCasesCount?: number;
 }

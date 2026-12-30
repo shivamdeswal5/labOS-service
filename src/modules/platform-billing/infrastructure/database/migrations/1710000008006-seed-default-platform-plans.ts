@@ -28,8 +28,7 @@ export class SeedDefaultPlatformPlans1710000008006 implements MigrationInterface
           "home_collection_dispatch": false,
           "custom_letterhead_calibration": true,
           "whatsapp_sharing": true,
-          "barcode_generation": true,
-          "doctor_referral_ledger": true
+          "barcode_generation": true
         }'::jsonb,
         true,
         true
@@ -48,7 +47,6 @@ export class SeedDefaultPlatformPlans1710000008006 implements MigrationInterface
           "custom_letterhead_calibration": true,
           "whatsapp_sharing": true,
           "barcode_generation": true,
-          "doctor_referral_ledger": true,
           "pnl_analytics": true
         }'::jsonb,
         true,
@@ -68,7 +66,6 @@ export class SeedDefaultPlatformPlans1710000008006 implements MigrationInterface
           "custom_letterhead_calibration": true,
           "whatsapp_sharing": true,
           "barcode_generation": true,
-          "doctor_referral_ledger": true,
           "pnl_analytics": true,
           "priority_support": true
         }'::jsonb,

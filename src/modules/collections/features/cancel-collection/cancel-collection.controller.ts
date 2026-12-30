@@ -6,7 +6,7 @@ import {
   Body,
   ParseUUIDPipe,
 } from '@nestjs/common';
-import { FRONT_DESK_STAFF } from 'src/modules/labs/domain/profile/staff-access';
+import { HOME_COLLECTION_STAFF } from 'src/modules/labs/domain/profile/staff-access';
 import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import {
   CurrentUser,
@@ -20,7 +20,7 @@ import { CancelCollectionDto } from './cancel-collection.dto';
 export class CancelCollectionController {
   constructor(private readonly handler: CancelCollectionHandler) { }
 
-  @Roles(...FRONT_DESK_STAFF)
+  @Roles(...HOME_COLLECTION_STAFF)
   @Post(':id/cancel')
   @Patch(':id/cancel')
   async cancel(

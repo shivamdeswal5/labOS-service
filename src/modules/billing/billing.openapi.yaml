@@ -15,25 +15,45 @@ paths:
   /invoices:
     get:
       tags: [Invoices]
-      summary: List invoices with optional payment status filter
+      summary: List bills with their items and payments, newest first
       security:
         - BearerAuth: []
       parameters:
-        - name: paymentStatus
+        - name: search
           in: query
           required: false
           schema:
             type: string
-            enum: [UNPAID, PAID, PARTIALLY_PAID]
+            maxLength: 100
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PAID, DUE]
+        - name: method
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [CASH, UPI, CARD, NET_BANKING, OTHER]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: List of invoices
+          description: One page, and how many there are in all
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/InvoiceResponse'
+                type: object
+                required: [data, total]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InvoiceResponse'
+                  total:
+                    type: integer
     post:
       tags: [Invoices]
       summary: Generate an invoice for a patient/report
@@ -101,28 +121,175 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvoiceResponse'
 
-  /expenses:
-    get:
-      tags: [Expenses]
-      summary: List operational expenses
+  /invoices/{id}/money-back:
+    post:
+      tags: [Invoices]
+      summary: Give money back. Closes the bill, and is kept as a payment with a negative amount
       security:
         - BearerAuth: []
       parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, paymentMethod, reason]
+              properties:
+                amount: { type: number, minimum: 0.01 }
+                paymentMethod: { type: string, enum: [CASH, UPI, CARD, NET_BANKING, OTHER] }
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: The bill
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '409':
+          description: More than was paid
+
+  /billing/payments:
+    get:
+      tags: [Invoices]
+      summary: Money received and given back, newest first
+      security:
+        - BearerAuth: []
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: startDate, in: query, required: false, description: The first day at the lab, schema: { type: string, format: date } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page, and how many there are in all
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, total]
+                properties:
+                  total: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        invoiceId: { type: string, format: uuid }
+                        amount: { type: number, description: Negative when money was given back }
+                        paymentMethod: { type: string }
+                        paidAt: { type: string, format: date-time }
+                        note: { type: string, nullable: true }
+                        takenByName: { type: string, nullable: true }
+                        patientName: { type: string, nullable: true }
+                        testsBilled: { type: string }
+                        amountDue: { type: number, description: Still to pay on the bill }
+
+  /billing/cash-book:
+    get:
+      tags: [Financials]
+      summary: Money received day by day this month and in the last 7 days, and the cash drawer of today
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The cash book
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receipts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        paymentMethod: { type: string }
+                        amount: { type: number }
+                  drawer:
+                    type: object
+                    properties:
+                      openingAmount: { type: number }
+                      received: { type: number }
+                      spent: { type: number }
+                      expectedAmount: { type: number }
+                  countedToday:
+                    nullable: true
+                    allOf: [{ $ref: '#/components/schemas/CashCountResponse' }]
+
+  /billing/cash-counts:
+    post:
+      tags: [Financials]
+      summary: Record how much cash is in the drawer. The server works out what should be there
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [openingAmount, countedAmount]
+              properties:
+                openingAmount: { type: number, minimum: 0 }
+                countedAmount: { type: number, minimum: 0 }
+      responses:
+        '201':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CashCountResponse' }
+
+  /expenses:
+    get:
+      tags: [Expenses]
+      summary: List expenses, newest first
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
         - name: category
           in: query
           required: false
           schema:
             type: string
-            enum: [REAGENT, CONSUMABLE, EQUIPMENT, RENT, SALARY, UTILITIES, OTHER]
+            enum: [REAGENTS, CONSUMABLES, EQUIPMENT, RENT, UTILITIES, SALARIES, MAINTENANCE, TRAVEL, OTHER]
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: List of expenses
+          description: One page, and how many there are in all
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ExpenseResponse'
+                type: object
+                required: [data, total]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ExpenseResponse'
+                  total:
+                    type: integer
     post:
       tags: [Expenses]
       summary: Record a lab operational expense
@@ -206,7 +373,7 @@ paths:
   /billing/financial-summary:
     get:
       tags: [Financials]
-      summary: Get financial performance summary (revenue, expenses, doctor cuts, net profit)
+      summary: Get financial performance summary (billed, collected by day of payment, unpaid, expenses)
       security:
         - BearerAuth: []
       parameters:
@@ -231,12 +398,39 @@ paths:
                 $ref: '#/components/schemas/FinancialSummaryResponse'
 
 components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Counted from 1. A page past the end answers with the last one.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 25
   securitySchemes:
     BearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    CashCountResponse:
+      type: object
+      properties:
+        countedAt: { type: string, format: date-time }
+        countedAmount: { type: number }
+        expectedAmount: { type: number }
+        countedByName: { type: string, nullable: true }
+
     CreateInvoiceDto:
       type: object
       required: [patientId, items]
@@ -268,16 +462,17 @@ components:
 
     RecordPaymentDto:
       type: object
-      required: [amount, method]
+      description: One payment. A bill can have several, for example an advance and the rest. More than is due is refused (409).
+      required: [amount, paymentMethod]
       properties:
         amount:
           type: number
           example: 300.00
-        method:
+        paymentMethod:
           type: string
-          enum: [CASH, UPI, CARD, OTHER]
+          enum: [CASH, UPI, CARD, NET_BANKING, OTHER]
           example: 'UPI'
-        transactionRef:
+        notes:
           type: string
           example: 'UPI/12938491823'
 
@@ -335,7 +530,21 @@ components:
           type: number
         paymentStatus:
           type: string
-          enum: [UNPAID, PAID, PARTIALLY_PAID]
+          enum: [UNPAID, PAID, PARTIALLY_PAID, REFUNDED]
+        payments:
+          type: array
+          description: Oldest first. Their sum is paidAmount
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              amount: { type: number, description: Negative when money was given back }
+              paymentMethod: { type: string, enum: [CASH, UPI, CARD, NET_BANKING, OTHER] }
+              paidAt: { type: string, format: date-time }
+              takenBy: { type: string, format: uuid, nullable: true }
+              note: { type: string, nullable: true }
+        reportNumber: { type: string, nullable: true }
+        isReportSigned: { type: boolean }
         createdAt:
           type: string
           format: date-time
@@ -361,15 +570,12 @@ components:
     FinancialSummaryResponse:
       type: object
       properties:
-        totalRevenue:
-          type: number
-          example: 142500.00
-        totalExpenses:
-          type: number
-          example: 45200.00
-        totalDoctorCommissions:
-          type: number
-          example: 18400.00
-        netProfit:
-          type: number
-          example: 78900.00
+        totalRevenue: { type: number, description: Bills raised in the period, after discounts }
+        totalPaid: { type: number, description: Money taken in the period, by the day of each payment, also for older bills }
+        totalPending: { type: number, description: Still to be paid on the bills raised in the period }
+        collectionsByMethod: { type: object, additionalProperties: { type: number }, description: totalPaid by payment method }
+        totalExpenses: { type: number }
+        expensesByCategory: { type: object, additionalProperties: { type: number } }
+        netCashFlow: { type: number, description: totalPaid minus totalExpenses }
+        invoicesCount: { type: integer }
+        expensesCount: { type: integer }

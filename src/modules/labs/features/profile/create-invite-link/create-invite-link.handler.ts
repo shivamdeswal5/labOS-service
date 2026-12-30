@@ -23,6 +23,9 @@ export class CreateInviteLinkHandler {
     if (!member || member.labId !== command.labId) {
       throw new EntityNotFoundException('Staff member', command.memberId);
     }
+    if (member.removedAt) {
+      throw new DomainValidationException('This person was removed from the lab. Let them back in first.');
+    }
     if (member.role === RoleEnum.OWNER) {
       throw new DomainValidationException('The lab owner signs in with their own password; use "Forgot password" instead.');
     }

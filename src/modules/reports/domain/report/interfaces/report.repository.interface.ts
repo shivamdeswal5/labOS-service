@@ -1,27 +1,61 @@
+import type { Page, PageRequest } from 'src/modules/shared/domain/common/page';
 import { Report } from '../report.entity';
 import { ReportStatusEnum } from '../enums/report-status.enum';
 
 export const REPORT_REPOSITORY_TOKEN = Symbol('IReportRepository');
 
-export interface DashboardStats {
-  todayPatientsCount: number;
-  todayReportsCount: number;
-  pendingResultsCount: number;
-  readyForReviewCount: number;
-  finalizedTodayCount: number;
-  overdueCount: number;
-  todayRevenue: number;
-  pendingCollectionsCount: number;
+export interface FindReportsFilter {
+  status?: ReportStatusEnum;
+  /** Patient, phone, patient or report number, test or doctor. Spaces do not matter. */
+  search?: string;
+  isAbnormalOnly?: boolean;
+  doctorId?: string;
+}
+
+/** A report in the work list, with how far it is. */
+export interface WorkListEntry {
+  report: Report;
+  /** When the slowest test should be ready. Null: signed, or the lab set no time for these tests. */
+  dueAt: Date | null;
+  enteredResultCount: number;
+  expectedResultCount: number;
+  hasAbnormalResult: boolean;
+}
+
+export interface WorkSummary {
+  toFinish: number;
+  late: number;
+  readyToSign: number;
+  signedToday: number;
+}
+
+/** What one doctor sent the lab, and how the lab served them. */
+export interface DoctorActivity {
+  doctorId: string;
+  patientsThisMonth: number;
+  patientsLastMonth: number;
+  lastPatientAt: Date;
+  /** Reports the doctor is still waiting for. */
+  waitingReportCount: number;
+  /** Signed this month, for tests with a time to be ready in. */
+  timedReportCount: number;
+  onTimeReportCount: number;
 }
 
 export interface IReportRepository {
   findById(id: string, labId: string): Promise<Report | null>;
   findByShareToken(token: string): Promise<Report | null>;
-  findByLabId(labId: string, status?: ReportStatusEnum): Promise<Report[]>;
-  findByPatientId(labId: string, patientId: string): Promise<Report[]>;
-  /** How many results each report of the lab needs, by report id. A report without panels is not in the map. */
-  countExpectedResults(labId: string): Promise<Map<string, number>>;
-  getDashboardStats(labId: string): Promise<DashboardStats>;
+  /** Unsigned reports first, the soonest due at the top; then signed ones, newest first. */
+  findWorkList(labId: string, filter: FindReportsFilter, page: PageRequest): Promise<Page<WorkListEntry>>;
+  countByStatus(labId: string, filter: Omit<FindReportsFilter, 'status'>): Promise<Record<ReportStatusEnum, number>>;
+  summarizeWork(labId: string, now: Date): Promise<WorkSummary>;
+  /** Reports with a critical result that no doctor was told about yet, the longest waiting first. */
+  findDoctorsToPhone(labId: string): Promise<Report[]>;
+  /** Only doctors who ever sent a patient. */
+  summarizeByDoctor(labId: string, now: Date): Promise<DoctorActivity[]>;
+  /** With every result, newest first. */
+  findByPatientId(labId: string, patientId: string, page: PageRequest): Promise<Page<Report>>;
+  hasReportNumber(labId: string, reportNumber: string): Promise<boolean>;
   generateNextReportNumber(labId: string): Promise<string>;
   save(report: Report): Promise<Report>;
   create(data: Partial<Report>): Promise<Report>;

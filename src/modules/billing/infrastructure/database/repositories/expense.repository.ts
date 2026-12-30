@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, type EntityTarget, type ObjectLiteral } from 'typeorm';
 import { Expense } from 'src/modules/billing/domain/expense/expense.entity';
 import { Invoice } from 'src/modules/billing/domain/invoice/invoice.entity';
 import {
@@ -8,11 +8,25 @@ import {
   FindExpensesFilter,
   IFinancialSummary,
 } from 'src/modules/billing/domain/expense/interfaces/expense-repository.interface';
-import {
-  ExpenseCategoryEnum,
-  ExpenseCategoryEnumMapper,
-} from 'src/modules/billing/domain/expense/enums/expense-category.enum';
-import { PaymentMethodEnum } from 'src/modules/billing/domain/invoice/enums/payment-method.enum';
+import { ExpenseCategoryEnumMapper } from 'src/modules/billing/domain/expense/enums/expense-category.enum';
+import { InvoicePayment } from 'src/modules/billing/domain/invoice/invoice-payment.entity';
+import { PaymentMethodEnumMapper } from 'src/modules/billing/domain/invoice/enums/payment-method.enum';
+import { PaymentStatusEnum, PaymentStatusEnumMapper } from 'src/modules/billing/domain/invoice/enums/payment-status.enum';
+import type { Page, PageRequest } from 'src/modules/shared/domain/common/page';
+import { containing, fetchPage } from 'src/modules/shared/infrastructure/database/queries/list-queries';
+
+/** The sum of one stored enum value, as Postgres returns it. */
+interface GroupSum {
+  key: number;
+  amount: string;
+}
+
+/** Added in paise, so the total has no stray decimals. */
+const sum = (amounts: (string | number)[]): number => amounts.reduce<number>((total, amount) => total + Math.round(Number(amount) * 100), 0) / 100;
+
+/** `{ CASH: 500, UPI: 350 }` from rows that hold the stored number of the enum. */
+const byName = (rows: GroupSum[], mapper: Record<string, number>): Record<string, number> =>
+  Object.fromEntries(rows.map(({ key, amount }) => [Object.keys(mapper).find((name) => mapper[name] === key), Number(amount)]));
 
 @Injectable()
 export class ExpenseRepository implements IExpenseRepository {
@@ -28,131 +42,62 @@ export class ExpenseRepository implements IExpenseRepository {
     });
   }
 
-  async findByLabId(
-    labId: string,
-    filter?: FindExpensesFilter,
-  ): Promise<Expense[]> {
+  async findPage(labId: string, { search, category, startDate, endDate }: FindExpensesFilter, page: PageRequest): Promise<Page<Expense>> {
     const query = this.expenseRepo
       .createQueryBuilder('expense')
       .where('expense.lab_id = :labId', { labId })
-      .andWhere('expense.deleted_at IS NULL');
+      .orderBy('expense.expenseDate', 'DESC')
+      .addOrderBy('expense.createdAt', 'DESC');
 
-    if (filter?.category !== undefined) {
-      const categoryVal =
-        typeof filter.category === 'string'
-          ? (ExpenseCategoryEnumMapper[filter.category as ExpenseCategoryEnum] ??
-            filter.category)
-          : filter.category;
-      query.andWhere('expense.category = :category', { category: categoryVal });
-    }
+    if (category) query.andWhere('expense.category = :category', { category: ExpenseCategoryEnumMapper[category] });
+    if (startDate) query.andWhere('expense.expense_date >= :startDate', { startDate });
+    if (endDate) query.andWhere('expense.expense_date <= :endDate', { endDate });
+    if (search) query.andWhere('(expense.title ILIKE :search OR expense.vendor ILIKE :search)', { search: containing(search) });
 
-    if (filter?.startDate) {
-      query.andWhere('expense.expense_date >= :startDate', {
-        startDate: filter.startDate,
-      });
-    }
-
-    if (filter?.endDate) {
-      query.andWhere('expense.expense_date <= :endDate', {
-        endDate: filter.endDate,
-      });
-    }
-
-    return query
-      .orderBy('expense.expense_date', 'DESC')
-      .addOrderBy('expense.created_at', 'DESC')
-      .getMany();
+    return fetchPage(query, page);
   }
 
-  async getFinancialSummary(
-    labId: string,
-    startDate?: string,
-    endDate?: string,
-  ): Promise<IFinancialSummary> {
-    const invoiceQuery = this.dataSource
-      .getRepository(Invoice)
-      .createQueryBuilder('inv')
-      .where('inv.lab_id = :labId', { labId })
-      .andWhere('inv.deleted_at IS NULL');
+  async getFinancialSummary(labId: string, startDate?: string, endDate?: string): Promise<IFinancialSummary> {
+    const inPeriod = <T extends ObjectLiteral>(entity: EntityTarget<T>, dateColumn: string) => {
+      const query = this.dataSource.getRepository(entity).createQueryBuilder('entry').where('entry.lab_id = :labId', { labId });
+      if (startDate) query.andWhere(`entry.${dateColumn} >= :startDate`, { startDate });
+      if (endDate) query.andWhere(`entry.${dateColumn} <= :endDate`, { endDate });
+      return query;
+    };
 
-    const expenseQuery = this.expenseRepo
-      .createQueryBuilder('exp')
-      .where('exp.lab_id = :labId', { labId })
-      .andWhere('exp.deleted_at IS NULL');
+    const [bills, payments, expenses] = await Promise.all([
+      inPeriod(Invoice, 'created_at')
+        .select('COALESCE(SUM(entry.total_amount), 0)', 'billed')
+        .addSelect('COALESCE(SUM(entry.total_amount - entry.paid_amount) FILTER (WHERE entry.payment_status <> :refunded), 0)', 'unpaid')
+        .addSelect('COUNT(*)', 'count')
+        .setParameter('refunded', PaymentStatusEnumMapper[PaymentStatusEnum.REFUNDED])
+        .getRawOne<{ billed: string; unpaid: string; count: string }>(),
+      // By the day the money came in, so an advance counts on its own day and the rest on another.
+      inPeriod(InvoicePayment, 'paid_at')
+        .select('entry.payment_method', 'key')
+        .addSelect('SUM(entry.amount)', 'amount')
+        .groupBy('entry.payment_method')
+        .getRawMany<GroupSum>(),
+      inPeriod(Expense, 'expense_date')
+        .select('entry.category', 'key')
+        .addSelect('SUM(entry.amount)', 'amount')
+        .addSelect('COUNT(*)', 'count')
+        .groupBy('entry.category')
+        .getRawMany<GroupSum & { count: string }>(),
+    ]);
 
-    if (startDate) {
-      invoiceQuery.andWhere('inv.created_at >= :startDate', { startDate });
-      expenseQuery.andWhere('exp.expense_date >= :startDate', { startDate });
-    }
-
-    if (endDate) {
-      invoiceQuery.andWhere('inv.created_at <= :endDate', { endDate });
-      expenseQuery.andWhere('exp.expense_date <= :endDate', { endDate });
-    }
-
-    const [invoiceTotals, collectionsByMethodRaw, expenseTotals, expensesByCategoryRaw] =
-      await Promise.all([
-        invoiceQuery
-          .clone()
-          .select([
-            'COALESCE(SUM(inv.total_amount), 0) AS "totalRevenue"',
-            'COALESCE(SUM(inv.paid_amount), 0) AS "totalPaid"',
-            'COUNT(*) AS "invoicesCount"',
-          ])
-          .getRawOne(),
-        invoiceQuery
-          .clone()
-          .select([
-            'inv.payment_method AS "method"',
-            'COALESCE(SUM(inv.paid_amount), 0) AS "amount"',
-          ])
-          .andWhere('inv.payment_method IS NOT NULL')
-          .groupBy('inv.payment_method')
-          .getRawMany(),
-        expenseQuery
-          .clone()
-          .select(['COALESCE(SUM(exp.amount), 0) AS "totalExpenses"', 'COUNT(*) AS "expensesCount"'])
-          .getRawOne(),
-        expenseQuery
-          .clone()
-          .select([
-            'exp.category AS "category"',
-            'COALESCE(SUM(exp.amount), 0) AS "amount"',
-          ])
-          .groupBy('exp.category')
-          .getRawMany(),
-      ]);
-
-    const totalRevenue = parseFloat(invoiceTotals?.totalRevenue || '0');
-    const totalPaid = parseFloat(invoiceTotals?.totalPaid || '0');
-    const totalExpenses = parseFloat(expenseTotals?.totalExpenses || '0');
-    const totalPending = Math.max(0, totalRevenue - totalPaid);
-    const netCashFlow = totalPaid - totalExpenses;
-
-    const collectionsByMethod: Record<string, number> = {};
-    for (const row of collectionsByMethodRaw) {
-      const methodName =
-        Object.keys(PaymentMethodEnum)[row.method] ?? `METHOD_${row.method}`;
-      collectionsByMethod[methodName] = parseFloat(row.amount || '0');
-    }
-
-    const expensesByCategory: Record<string, number> = {};
-    for (const row of expensesByCategoryRaw) {
-      const catName =
-        Object.keys(ExpenseCategoryEnum)[row.category] ?? `CAT_${row.category}`;
-      expensesByCategory[catName] = parseFloat(row.amount || '0');
-    }
-
+    const totalPaid = sum(payments.map(({ amount }) => amount));
+    const totalExpenses = sum(expenses.map(({ amount }) => amount));
     return {
-      totalRevenue,
+      totalRevenue: Number(bills?.billed),
       totalPaid,
-      totalPending,
-      collectionsByMethod,
+      totalPending: Number(bills?.unpaid),
+      collectionsByMethod: byName(payments, PaymentMethodEnumMapper),
       totalExpenses,
-      expensesByCategory,
-      netCashFlow,
-      invoicesCount: Number(invoiceTotals?.invoicesCount ?? 0),
-      expensesCount: Number(expenseTotals?.expensesCount ?? 0),
+      expensesByCategory: byName(expenses, ExpenseCategoryEnumMapper),
+      netCashFlow: sum([totalPaid, -totalExpenses]),
+      invoicesCount: Number(bills?.count),
+      expensesCount: sum(expenses.map(({ count }) => count)),
     };
   }
 

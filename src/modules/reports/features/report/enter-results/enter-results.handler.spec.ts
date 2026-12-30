@@ -6,6 +6,7 @@ import type { IReportRepository } from 'src/modules/reports/domain/report/interf
 import type { PrintedPanel } from 'src/modules/reports/domain/report/printed-panel';
 import { Report } from 'src/modules/reports/domain/report/report.entity';
 import { CriticalResultsFoundEvent } from 'src/modules/reports/events/critical-results-found.event';
+import { ReportChangedEvent } from 'src/modules/reports/events/report-changed.event';
 import { SexEnum } from 'src/modules/shared/domain/enums/sex.enum';
 import { EnterResultsCommand } from './enter-results.command';
 import { EnterResultsHandler } from './enter-results.handler';
@@ -13,8 +14,12 @@ import { EnterResultsHandler } from './enter-results.handler';
 const POTASSIUM = {
   id: 'potassium',
   name: 'Potassium',
+  unit: 'mmol/L',
   normalRange: { type: NormalRangeTypeEnum.NUMERIC, min: 3.5, max: 5.1, panicLow: 2.5, panicHigh: 6.5 },
 };
+
+/** Sent on every save, so other screens show it. */
+const REFRESH = [ReportChangedEvent.eventName, new ReportChangedEvent('report-1', 'lab-1')];
 
 describe('EnterResultsHandler: critical result alert', () => {
   const reportRepository = { findById: vi.fn() };
@@ -39,6 +44,7 @@ describe('EnterResultsHandler: critical result alert', () => {
       patient: { name: 'Asha', sex: SexEnum.FEMALE },
       status: ReportStatusEnum.DRAFT,
       values: savedValue ? [{ parameterId: POTASSIUM.id, value: savedValue }] : [],
+      criticalResults: Number(savedValue) > 6.5 ? [{ parameterName: 'Potassium', value: savedValue, unit: 'mmol/L' }] : null,
     });
     vi.spyOn(report, 'printedPanels').mockReturnValue([{ sections: [{ parameters: [POTASSIUM] }] }] as unknown as PrintedPanel[]);
     reportRepository.findById.mockResolvedValue(report);
@@ -57,10 +63,10 @@ describe('EnterResultsHandler: critical result alert', () => {
   ])('alerts for %s', async (_case, value, savedValue) => {
     await enter(value, savedValue);
 
-    expect(eventEmitter.emit).toHaveBeenCalledExactlyOnceWith(
-      CriticalResultsFoundEvent.eventName,
-      new CriticalResultsFoundEvent('report-1', 'lab-1', 'Asha', [{ parameterName: 'Potassium', value }]),
-    );
+    expect(eventEmitter.emit.mock.calls).toEqual([
+      REFRESH,
+      [CriticalResultsFoundEvent.eventName, new CriticalResultsFoundEvent('report-1', 'lab-1', 'Asha', [{ parameterName: 'Potassium', value, unit: 'mmol/L' }])],
+    ]);
   });
 
   it.each([
@@ -70,7 +76,7 @@ describe('EnterResultsHandler: critical result alert', () => {
   ])('stays quiet for %s', async (_case, value, savedValue) => {
     await enter(value, savedValue);
 
-    expect(eventEmitter.emit).not.toHaveBeenCalled();
+    expect(eventEmitter.emit.mock.calls).toEqual([REFRESH]);
   });
 
   it('sends nothing when the results could not be stored', async () => {

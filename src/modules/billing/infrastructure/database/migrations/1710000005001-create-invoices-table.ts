@@ -16,8 +16,6 @@ export class CreateInvoicesTable1710000005001 implements MigrationInterface {
         "total_amount" numeric(10,2) NOT NULL DEFAULT 0,
         "paid_amount" numeric(10,2) NOT NULL DEFAULT 0,
         "payment_status" smallint NOT NULL DEFAULT 0,
-        "payment_method" smallint,
-        "paid_at" TIMESTAMP WITH TIME ZONE,
         "notes" text,
         "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
@@ -33,6 +31,7 @@ export class CreateInvoicesTable1710000005001 implements MigrationInterface {
       CREATE INDEX IF NOT EXISTS "IDX_invoices_lab_id_patient_id" ON "invoices" ("lab_id", "patient_id");
       CREATE INDEX IF NOT EXISTS "IDX_invoices_lab_id_report_id" ON "invoices" ("lab_id", "report_id");
       CREATE INDEX IF NOT EXISTS "IDX_invoices_lab_id_payment_status" ON "invoices" ("lab_id", "payment_status");
+      CREATE INDEX IF NOT EXISTS "IDX_invoices_lab_id_created_at" ON "invoices" ("lab_id", "created_at");
     `);
   }
 

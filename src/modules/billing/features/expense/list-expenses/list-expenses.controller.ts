@@ -4,7 +4,7 @@ import { Roles } from 'src/modules/shared/decorators/roles.decorator';
 import { CurrentUser, type AuthenticatedUser } from 'src/modules/shared/decorators/current-user.decorator';
 import { ListExpensesHandler } from './list-expenses.handler';
 import { ListExpensesQuery } from './list-expenses.query';
-import { ExpenseCategoryEnum } from 'src/modules/billing/domain/expense/enums/expense-category.enum';
+import { ListExpensesDto } from './list-expenses.dto';
 
 @Controller('expenses')
 export class ListExpensesController {
@@ -12,14 +12,7 @@ export class ListExpensesController {
 
   @Roles(...LAB_OWNER)
   @Get()
-  async list(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('category') category?: ExpenseCategoryEnum,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
-  ) {
-    return this.handler.execute(
-      new ListExpensesQuery(user.labId, category, startDate, endDate),
-    );
+  async list(@CurrentUser() user: AuthenticatedUser, @Query() dto: ListExpensesDto) {
+    return this.handler.execute(new ListExpensesQuery(user.labId, dto));
   }
 }

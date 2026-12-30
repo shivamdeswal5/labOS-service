@@ -5,6 +5,10 @@ import { ReportFinalizedEvent } from 'src/modules/reports/events/report-finalize
 import { ReportFinalizedWebSocketEvent } from 'src/modules/reports/events/report-finalized.websocket-event';
 import { CriticalResultsFoundEvent } from 'src/modules/reports/events/critical-results-found.event';
 import { CriticalResultWebSocketEvent } from 'src/modules/reports/events/critical-result.websocket-event';
+import { ReportChangedEvent } from 'src/modules/reports/events/report-changed.event';
+import { ReportChangedWebSocketEvent } from 'src/modules/reports/events/report-changed.websocket-event';
+import { PaymentRecordedEvent } from 'src/modules/billing/events/payment-recorded.event';
+import { PaymentRecordedWebSocketEvent } from 'src/modules/billing/events/payment-recorded.websocket-event';
 import { CollectionCreatedEvent } from 'src/modules/collections/events/collection-created.event';
 import { CollectionCreatedWebSocketEvent } from 'src/modules/collections/events/collection-created.websocket-event';
 import { CollectionAssignedEvent } from 'src/modules/collections/events/collection-assigned.event';
@@ -54,6 +58,24 @@ export class DomainEventsBridgeListener {
     }
   }
 
+  @OnEvent(ReportChangedEvent.eventName)
+  handleReportChanged({ reportId, labId }: ReportChangedEvent): void {
+    try {
+      this.eventsGateway.publishToClients(new ReportChangedWebSocketEvent(labId, { reportId, labId }).getBroadcastPayload());
+    } catch (error: any) {
+      this.logger.error(`Failed to tell open screens about report ${reportId}: ${error.message}`, error.stack);
+    }
+  }
+
+  @OnEvent(PaymentRecordedEvent.eventName)
+  handlePaymentRecorded({ invoiceId, labId }: PaymentRecordedEvent): void {
+    try {
+      this.eventsGateway.publishToClients(new PaymentRecordedWebSocketEvent(labId, { invoiceId, labId }).getBroadcastPayload());
+    } catch (error: any) {
+      this.logger.error(`Failed to tell open screens about the payment on bill ${invoiceId}: ${error.message}`, error.stack);
+    }
+  }
+
   @OnEvent('collection.created')
   handleCollectionCreated(event: CollectionCreatedEvent): void {
     try {
@@ -62,10 +84,7 @@ export class DomainEventsBridgeListener {
         labId: event.labId,
         requestNumber: event.requestNumber,
         patientName: event.patientName,
-        preferredDate:
-          event.preferredDate instanceof Date
-            ? event.preferredDate.toISOString()
-            : String(event.preferredDate),
+        preferredDate: event.preferredDate,
         timeSlot: event.timeSlot,
       });
 

@@ -15,6 +15,7 @@ export class CreateOutsourcedTestsTable1710000004003 implements MigrationInterfa
         "cost" numeric(10,2),
         "sent_at" TIMESTAMP WITH TIME ZONE,
         "received_at" TIMESTAMP WITH TIME ZONE,
+        "received_by" uuid,
         "notes" text,
         "result_summary" text,
         "courier_name" varchar(100),
@@ -26,6 +27,7 @@ export class CreateOutsourcedTestsTable1710000004003 implements MigrationInterfa
         "version" integer NOT NULL DEFAULT 1,
         CONSTRAINT "PK_outsourced_tests_id" PRIMARY KEY ("id"),
         CONSTRAINT "FK_outsourced_tests_lab_id" FOREIGN KEY ("lab_id") REFERENCES "labs"("id") ON DELETE CASCADE,
+        CONSTRAINT "FK_outsourced_tests_received_by" FOREIGN KEY ("received_by") REFERENCES "profiles"("id") ON DELETE SET NULL,
         CONSTRAINT "FK_outsourced_tests_report_id" FOREIGN KEY ("report_id") REFERENCES "reports"("id") ON DELETE CASCADE
       );
 

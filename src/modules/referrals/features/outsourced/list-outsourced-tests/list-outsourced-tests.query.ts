@@ -1,9 +1,8 @@
-import { OutsourcedTestStatusEnum } from 'src/modules/referrals/domain/outsourced/enums/outsourced-test-status.enum';
+import type { ListOutsourcedTestsDto } from './list-outsourced-tests.dto';
 
 export class ListOutsourcedTestsQuery {
   constructor(
     public readonly labId: string,
-    public readonly status?: OutsourcedTestStatusEnum,
-    public readonly reportId?: string,
+    public readonly dto: ListOutsourcedTestsDto,
   ) {}
 }

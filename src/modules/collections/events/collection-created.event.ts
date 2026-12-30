@@ -4,7 +4,7 @@ export class CollectionCreatedEvent {
     public readonly labId: string,
     public readonly requestNumber: string,
     public readonly patientName: string,
-    public readonly preferredDate: Date,
+    public readonly preferredDate: string,
     public readonly timeSlot: string,
   ) {}
 }

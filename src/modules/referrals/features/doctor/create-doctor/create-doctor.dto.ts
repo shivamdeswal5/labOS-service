@@ -2,12 +2,8 @@ import {
   IsString,
   IsNotEmpty,
   IsOptional,
-  IsEnum,
-  IsNumber,
   IsEmail,
-  Min,
 } from 'class-validator';
-import { CommissionTypeEnum } from 'src/modules/referrals/domain/doctor/enums/commission-type.enum';
 
 export class CreateDoctorDto {
   @IsString()
@@ -18,22 +14,14 @@ export class CreateDoctorDto {
   @IsString()
   clinic?: string;
 
-  @IsOptional()
+  /** Critical results are phoned, so a doctor without a number is of no use here. */
   @IsString()
-  phone?: string;
+  @IsNotEmpty()
+  phone: string;
 
   @IsOptional()
   @IsEmail()
   email?: string;
-
-  @IsOptional()
-  @IsEnum(CommissionTypeEnum)
-  commissionType?: CommissionTypeEnum;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  commissionValue?: number;
 
   @IsOptional()
   @IsString()

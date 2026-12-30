@@ -2,9 +2,13 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Invoice } from 'src/modules/billing/domain/invoice/invoice.entity';
 import { InvoiceItem } from 'src/modules/billing/domain/invoice/invoice-item.entity';
+import { InvoicePayment } from 'src/modules/billing/domain/invoice/invoice-payment.entity';
 import { Expense } from 'src/modules/billing/domain/expense/expense.entity';
 import { INVOICE_REPOSITORY_TOKEN } from 'src/modules/billing/domain/invoice/interfaces/invoice-repository.interface';
 import { EXPENSE_REPOSITORY_TOKEN } from 'src/modules/billing/domain/expense/interfaces/expense-repository.interface';
+import { CashCount } from 'src/modules/billing/domain/cash-count/cash-count.entity';
+import { CASH_COUNT_REPOSITORY_TOKEN } from 'src/modules/billing/domain/cash-count/interfaces/cash-count-repository.interface';
+import { CashCountRepository } from './repositories/cash-count.repository';
 import { InvoiceRepository } from './repositories/invoice.repository';
 import { ExpenseRepository } from './repositories/expense.repository';
 
@@ -13,7 +17,9 @@ import { ExpenseRepository } from './repositories/expense.repository';
     TypeOrmModule.forFeature([
       Invoice,
       InvoiceItem,
+      InvoicePayment,
       Expense,
+      CashCount,
     ]),
   ],
   providers: [
@@ -25,7 +31,11 @@ import { ExpenseRepository } from './repositories/expense.repository';
       provide: EXPENSE_REPOSITORY_TOKEN,
       useClass: ExpenseRepository,
     },
+    {
+      provide: CASH_COUNT_REPOSITORY_TOKEN,
+      useClass: CashCountRepository,
+    },
   ],
-  exports: [INVOICE_REPOSITORY_TOKEN, EXPENSE_REPOSITORY_TOKEN],
+  exports: [INVOICE_REPOSITORY_TOKEN, EXPENSE_REPOSITORY_TOKEN, CASH_COUNT_REPOSITORY_TOKEN],
 })
 export class BillingDatabaseModule {}

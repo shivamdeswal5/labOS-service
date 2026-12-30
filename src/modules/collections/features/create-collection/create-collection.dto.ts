@@ -7,6 +7,7 @@ import {
   IsBoolean,
   IsArray,
   IsDateString,
+  Matches,
 } from 'class-validator';
 import { SexEnum } from 'src/modules/shared/domain/enums/sex.enum';
 
@@ -38,8 +39,7 @@ export class CreateCollectionDto {
   @IsDateString()
   preferredDate: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/, { message: 'timeSlot must look like 07:30-08:30' })
   timeSlot: string;
 
   @IsOptional()

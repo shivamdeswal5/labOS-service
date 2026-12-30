@@ -47,8 +47,6 @@ export class ReportFinalizedBillingListener {
       totalAmount: price,
       paidAmount: 0,
       paymentStatus: PaymentStatusEnum.UNPAID,
-      paymentMethod: null,
-      paidAt: null,
       notes: null, // printed on the patient's bill
       items: [item as InvoiceItem],
     });

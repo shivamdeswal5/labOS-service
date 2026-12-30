@@ -7,7 +7,7 @@ import { ReportValue } from 'src/modules/reports/domain/report/report-value.enti
 import { Lab } from 'src/modules/labs/domain/lab/lab.entity';
 import { Profile } from 'src/modules/labs/domain/profile/profile.entity';
 import { OutsourcedTest } from 'src/modules/referrals/domain/outsourced/outsourced-test.entity';
-import { SIGNATURE_IMAGE_PATTERN } from 'src/modules/labs/domain/profile/signature-image';
+import { STORED_IMAGE_PATTERN } from 'src/modules/labs/domain/stored-image';
 import { ReferringDoctor } from 'src/modules/referrals/domain/doctor/referring-doctor.entity';
 import { NormalRange, RangeVerdictEnum, StructuredNormalRange } from 'src/modules/panels/domain/panel/value-objects/normal-range.value-object';
 import { NormalRangeTypeEnum } from 'src/modules/panels/domain/panel/enums/normal-range-type.enum';
@@ -21,6 +21,13 @@ import {
 
 /** Widths of the results table, in points. */
 const COLUMN_WIDTHS = { param: 170, value: 75, flag: 68, unit: 60, range: 134 };
+
+/** The logo beside the lab's name, in points. */
+const LOGO_SIZE = 44;
+
+/** A stored image as bytes. Anything else, such as a web address, is not printed. */
+const toImageBuffer = (image: string | null | undefined): Buffer | null =>
+  image && STORED_IMAGE_PATTERN.test(image) ? Buffer.from(image.split(',')[1], 'base64') : null;
 
 /** The words printed beside a result: the same as on the screen. */
 const FLAG_LABELS: Record<RangeVerdictEnum, string> = {
@@ -98,11 +105,15 @@ export class ReportPdfGeneratorService {
 
           // 2. Lab Header Details
           cursorY = 52;
+          const logo = toImageBuffer(lab.logoUrl);
+          if (logo) doc.image(logo, 40, 52, { fit: [LOGO_SIZE, LOGO_SIZE] });
+          const textX = logo ? 40 + LOGO_SIZE + 12 : 40;
+          const textOptions = { width: 555 - textX };
           doc
             .font('Helvetica-Bold')
             .fontSize(18)
             .fillColor(accentColor)
-            .text(lab.name || 'DIAGNOSTIC PATHOLOGY LABORATORY', 40, cursorY);
+            .text(lab.name || 'DIAGNOSTIC PATHOLOGY LABORATORY', textX, cursorY, textOptions);
 
           cursorY = doc.y + 2;
 
@@ -111,7 +122,7 @@ export class ReportPdfGeneratorService {
               .font('Helvetica-Oblique')
               .fontSize(9)
               .fillColor(textMuted)
-              .text(lab.tagline, 40, cursorY);
+              .text(lab.tagline, textX, cursorY, textOptions);
             cursorY = doc.y + 2;
           }
 
@@ -127,10 +138,10 @@ export class ReportPdfGeneratorService {
             .font('Helvetica')
             .fontSize(8)
             .fillColor(primaryDark)
-            .text(contactLine, 40, cursorY);
+            .text(contactLine, textX, cursorY, textOptions);
 
           // No accreditation line: LabOS does not record a lab's NABL status, so it must not claim one.
-          cursorY = doc.y + 6;
+          cursorY = Math.max(doc.y, logo ? 52 + LOGO_SIZE : 0) + 6;
 
           // Divider Line
           doc
@@ -324,9 +335,7 @@ export class ReportPdfGeneratorService {
         // invented signatory or qualification, and only a finalized report is "verified".
         const signX = 360;
         if (pathologist) {
-          const signature = SIGNATURE_IMAGE_PATTERN.test(pathologist.signatureUrl ?? '')
-            ? Buffer.from(pathologist.signatureUrl!.split(',')[1], 'base64')
-            : null;
+          const signature = toImageBuffer(pathologist.signatureUrl);
           if (signature && report.status === ReportStatusEnum.FINALIZED) {
             doc.image(signature, signX + 90, footerY - 12, { fit: [100, 24], align: 'right' });
           }

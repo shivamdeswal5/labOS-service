@@ -26,8 +26,6 @@ export class UpdateDoctorHandler {
     if (dto.clinic !== undefined) doctor.clinic = dto.clinic;
     if (dto.phone !== undefined) doctor.phone = dto.phone;
     if (dto.email !== undefined) doctor.email = dto.email;
-    if (dto.commissionType !== undefined) doctor.commissionType = dto.commissionType;
-    if (dto.commissionValue !== undefined) doctor.commissionValue = dto.commissionValue;
     if (dto.notes !== undefined) doctor.notes = dto.notes;
 
     return this.doctorRepository.save(doctor);
