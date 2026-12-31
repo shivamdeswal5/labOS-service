@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: LabOS - Labs Bounded Context API
+  title: Pathiq - Labs Bounded Context API
   description: Tenancy, lab profile, branding, pathologist signatures, and staff management
   version: 1.0.0
 tags:

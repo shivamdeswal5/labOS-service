@@ -8,7 +8,7 @@ export interface AdminRequest {
 }
 
 /**
- * LabOS staff only (admin panel, cross-lab operations). Access is granted solely by the SUPER_ADMIN_EMAILS
+ * Pathiq staff only (admin panel, cross-lab operations). Access is granted solely by the SUPER_ADMIN_EMAILS
  * allowlist; with an empty allowlist nobody is a super admin (fail closed). Lab roles never grant it.
  */
 @Injectable()

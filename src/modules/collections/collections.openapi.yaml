@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: LabOS - Collections Bounded Context API
+  title: Pathiq - Collections Bounded Context API
   description: Phlebotomy home sample collection bookings, technician dispatch, and sample tube tracking
   version: 1.0.0
 tags:

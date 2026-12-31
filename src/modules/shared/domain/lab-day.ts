@@ -1,4 +1,4 @@
-/** Every lab is in India today. When LabOS sells elsewhere, this becomes a setting of the lab. */
+/** Every lab is in India today. When Pathiq sells elsewhere, this becomes a setting of the lab. */
 export const LAB_TIME_ZONE = 'Asia/Kolkata';
 
 /** The calendar date at the lab, as "2026-12-23". The server itself runs in UTC. */

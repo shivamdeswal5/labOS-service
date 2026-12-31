@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: LabOS - Notifications Bounded Context API
+  title: Pathiq - Notifications Bounded Context API
   description: Multi-channel report dispatch (WhatsApp, Email, SMS) and delivery logs
   version: 1.0.0
 tags:

@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: LabOS - Referrals Bounded Context API
+  title: Pathiq - Referrals Bounded Context API
   description: Referring doctors and tests sent to other labs
   version: 1.0.0
 tags:

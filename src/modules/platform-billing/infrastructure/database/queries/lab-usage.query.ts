@@ -15,7 +15,7 @@ interface LabUsageRow {
   last_at: Date;
 }
 
-/** How much each lab works with LabOS, counted by the database in one go. A lab without samples is not in the map. */
+/** How much each lab works with Pathiq, counted by the database in one go. A lab without samples is not in the map. */
 @Injectable()
 export class LabUsageQuery {
   constructor(private readonly dataSource: DataSource) {}

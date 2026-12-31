@@ -65,7 +65,7 @@ describe('AddMemberHandler', () => {
 
   it.each([
     ['in the same lab', LAB_ID, /already in your team/],
-    ['in another lab', 'other-lab', /already has a LabOS account/],
+    ['in another lab', 'other-lab', /already has a Pathiq account/],
   ])('refuses an email whose account already has a profile %s, without touching it', async (_where, labId, message) => {
     profileRepository.findById.mockResolvedValue(Object.assign(new Profile(), { id: 'user-1', labId }));
 

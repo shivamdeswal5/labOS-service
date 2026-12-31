@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Supabase serves every table in `public` over its own web API, and the key for it is public. LabOS does not use that
+ * Supabase serves every table in `public` over its own web API, and the key for it is public. Pathiq does not use that
  * API: the apps talk only to this backend, which connects as the table owner and is not affected by these rules.
  * Runs last, so it covers every table before it. Tables added later get no public access either (default privileges),
  * but must enable row level security in their own migration.

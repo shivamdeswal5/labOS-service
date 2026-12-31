@@ -18,7 +18,7 @@ import { AdminTenantListItemDto } from './admin-tenant-list-item.dto';
 
 const NO_USAGE: LabUsage = { samplesThisMonth: 0, samplesTotal: 0, lastSampleAt: null };
 
-/** Every lab with its owner, its plan, what it paid and how much it works with LabOS. Only reads: a lab without a plan is shown as such. */
+/** Every lab with its owner, its plan, what it paid and how much it works with Pathiq. Only reads: a lab without a plan is shown as such. */
 @Injectable()
 export class AdminGetTenantsHandler {
   constructor(

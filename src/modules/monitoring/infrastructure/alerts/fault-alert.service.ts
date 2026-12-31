@@ -15,7 +15,7 @@ export class FaultAlertService {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: `LabOS fault in ${source} at ${path}: ${message}` }),
+      body: JSON.stringify({ text: `Pathiq fault in ${source} at ${path}: ${message}` }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) throw new Error(`The fault alert was refused with status ${response.status}`);

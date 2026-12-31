@@ -30,7 +30,7 @@ export function validateEnvironment(env: Record<string, unknown>): Record<string
   }
 
   if (problems.length > 0) {
-    throw new Error(`LabOS cannot start: ${problems.join('; ')}`);
+    throw new Error(`Pathiq cannot start: ${problems.join('; ')}`);
   }
   return env;
 }

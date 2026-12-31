@@ -63,6 +63,8 @@ const EXPECTED_ACCESS: Record<string, string> = {
   // Operations
   'POST /monitoring/faults': 'PUBLIC', 'GET /monitoring/admin/faults': 'SUPER_ADMIN',
   'POST /monitoring/admin/faults/:id/resolve': 'SUPER_ADMIN',
+  'POST /website/inquiries': 'PUBLIC', 'GET /website/admin/inquiries': 'SUPER_ADMIN',
+  'POST /website/admin/inquiries/:id/answered': 'SUPER_ADMIN',
   'GET /health': 'PUBLIC',
 };
 

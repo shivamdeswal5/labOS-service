@@ -38,6 +38,6 @@ async function bootstrap() {
 
   const port = configService.get<number>('PORT', 3000);
   await app.listen(port);
-  logger.log(`LabOS Service running on port ${port} with prefix /${prefix}`);
+  logger.log(`Pathiq Service running on port ${port} with prefix /${prefix}`);
 }
 void bootstrap();

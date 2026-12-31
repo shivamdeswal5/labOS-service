@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: LabOS - Reports Bounded Context API
+  title: Pathiq - Reports Bounded Context API
   description: Patient demographics, report orders, paper-like result entry, medical amendments, vector PDF generation, public QR verification, and the work list
   version: 1.0.0
 tags:

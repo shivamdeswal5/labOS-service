@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: LabOS - Panels Bounded Context API
+  title: Pathiq - Panels Bounded Context API
   description: Test catalog configuration, sections, parameters, bundled packages, and clinical templates
   version: 1.0.0
 tags:

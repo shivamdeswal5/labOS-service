@@ -210,7 +210,7 @@ describe('ReportPdfGeneratorService', () => {
 
     expect(pdfText).toContain('Custom Station Legal Footer Disclaimer');
     expect(pdfText).toContain('Hemoglobin');
-    expect(pdfText).toContain('Digitally Verified & Authorized');
+    expect(pdfText).toContain('Signed');
   });
 
   describe('prints only real data on a medical report', () => {
@@ -295,14 +295,14 @@ describe('ReportPdfGeneratorService', () => {
       expect(text).toContain('Reg. No. DMC/R/12345');
     });
 
-    it('labels a draft report as not yet verified', async () => {
+    it('labels a draft report as not signed', async () => {
       const { report, pathologist } = createFixtureReport();
       report.status = ReportStatusEnum.DRAFT;
       const text = extractPdfAsciiText(
         await service.generatePdf({ report, lab: createFixtureLab(), pathologist, publicReportUrl: url, compress: false }),
       );
-      expect(text).toContain('DRAFT - Not yet verified');
-      expect(text).not.toContain('Digitally Verified & Authorized');
+      expect(text).toContain('DRAFT - Not signed');
+      expect(text).not.toContain('Signed');
     });
 
     it('omits contact details the lab has not entered instead of printing placeholders', async () => {

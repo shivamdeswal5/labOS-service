@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: LabOS - Billing Bounded Context API
+  title: Pathiq - Billing Bounded Context API
   description: Patient invoicing, line items, payment recording, operational expenses, and financial analytics
   version: 1.0.0
 tags:

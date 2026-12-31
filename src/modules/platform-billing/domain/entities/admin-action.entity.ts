@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import { AdminActionEnum } from '../enums/admin-action.enum';
 
-/** One line of the history of what LabOS staff did. Lines are only added, never changed. */
+/** One line of the history of what Pathiq staff did. Lines are only added, never changed. */
 @Entity('admin_actions')
 export class AdminAction {
   @PrimaryGeneratedColumn('uuid')

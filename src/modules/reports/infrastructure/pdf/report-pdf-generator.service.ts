@@ -140,7 +140,7 @@ export class ReportPdfGeneratorService {
             .fillColor(primaryDark)
             .text(contactLine, textX, cursorY, textOptions);
 
-          // No accreditation line: LabOS does not record a lab's NABL status, so it must not claim one.
+          // No accreditation line: Pathiq does not record a lab's NABL status, so it must not claim one.
           cursorY = Math.max(doc.y, logo ? 52 + LOGO_SIZE : 0) + 6;
 
           // Divider Line
@@ -315,13 +315,13 @@ export class ReportPdfGeneratorService {
           .font('Helvetica-Bold')
           .fontSize(6.5)
           .fillColor(primaryDark)
-          .text('AUTHENTICITY QR CODE', 105, footerY + 12);
+          .text('THIS REPORT ONLINE', 105, footerY + 12);
 
         doc
           .font('Helvetica')
           .fontSize(6)
           .fillColor(textMuted)
-          .text('Scan with smartphone to verify original signed report online.', 105, footerY + 22, {
+          .text('Scan with a phone to open the signed report.', 105, footerY + 22, {
             width: 170,
           });
 
@@ -367,7 +367,7 @@ export class ReportPdfGeneratorService {
           .font('Helvetica-Oblique')
           .fontSize(6.5)
           .fillColor(isFinalized ? '#047857' : '#b45309')
-          .text(isFinalized ? 'Digitally Verified & Authorized' : 'DRAFT - Not yet verified', signX, footerY + 37, {
+          .text(isFinalized ? 'Signed' : 'DRAFT - Not signed', signX, footerY + 37, {
             width: 190,
             align: 'right',
           });

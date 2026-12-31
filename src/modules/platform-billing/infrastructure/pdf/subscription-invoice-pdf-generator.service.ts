@@ -91,7 +91,7 @@ export class SubscriptionInvoicePdfGeneratorService {
         const periodEndStr = invoice.billingPeriodEnd ? new Date(invoice.billingPeriodEnd).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
         doc.font('Helvetica-Bold').fontSize(9).fillColor(primaryDark)
-          .text(`Pathiq LabOS Platform — ${planName}`, 50, rowY + 10);
+          .text(`Pathiq — ${planName}`, 50, rowY + 10);
         doc.font('Helvetica').fontSize(8).fillColor(textMuted)
           .text(`Subscription Cycle: ${billingCycle} (${periodStartStr} to ${periodEndStr})`, 50, rowY + 24);
 

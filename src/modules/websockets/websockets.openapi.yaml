@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: LabOS - WebSockets & Real-Time Gateway API
+  title: Pathiq - WebSockets & Real-Time Gateway API
   description: Real-time Socket.IO gateway, CloudEvents contracts, multi-tenant room isolation, and REST publish fallback
   version: 1.0.0
 tags:

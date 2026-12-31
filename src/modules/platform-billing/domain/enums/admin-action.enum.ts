@@ -1,4 +1,4 @@
-/** What someone of LabOS did to a lab or a plan. */
+/** What someone of Pathiq did to a lab or a plan. */
 export enum AdminActionEnum {
   LAB_ADDED = 'LAB_ADDED',
   OWNER_LINK_CREATED = 'OWNER_LINK_CREATED',
