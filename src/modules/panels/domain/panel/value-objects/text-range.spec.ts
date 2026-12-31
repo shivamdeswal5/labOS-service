@@ -7,6 +7,7 @@ describe('matchesTextRange', () => {
     ['0-5 /HPF', '2-4 /hpf'],
     ['Occasional (2-5) /HPF', '0-1'],
     ['Occasional (2-5) /HPF', 'Occasional'],
+    ['Occasional (2-5) /HPF', 'Occasional (2-5) /HPF'],
     ['Nil / Negative', 'nil'],
     ['Nil /HPF', 'Absent'],
     ['Negative (Non-Reactive)', 'Negative'],

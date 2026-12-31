@@ -1,8 +1,8 @@
-import { IsString, IsNotEmpty, Equals } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
 
 export class AdminPurgeTestDataDto {
+  /** The lab's name, typed by hand. */
   @IsString()
   @IsNotEmpty()
-  @Equals('PURGE')
   confirmation: string;
 }

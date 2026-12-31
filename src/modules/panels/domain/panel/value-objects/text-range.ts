@@ -9,12 +9,12 @@ const PER_FIELD = /\s*\/\s*[hl]pf\b/g;
  */
 export function matchesTextRange(rangeText: string, value: string): boolean {
   const normalize = (text: string) => text.toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
-  const expected = normalize(rangeText);
-  const isPerField = expected.search(PER_FIELD) >= 0;
-  const actual = normalize(value).replace(PER_FIELD, '').trim();
+  const withoutField = (text: string) => normalize(text).replace(PER_FIELD, '').trim();
+  const isPerField = normalize(rangeText).search(PER_FIELD) >= 0;
+  const [expected, actual] = [withoutField(rangeText), withoutField(value)];
   if (actual === expected) return true;
 
-  const alternatives = expected.replace(PER_FIELD, '').split(/[/()]/).map((part) => part.trim()).filter(Boolean);
+  const alternatives = expected.split(/[/()]/).map((part) => part.trim()).filter(Boolean);
   return alternatives.some((alternative) => {
     if (alternative === actual) return true;
     if (NOTHING_FOUND.has(alternative) && NOTHING_FOUND.has(actual)) return true;

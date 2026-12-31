@@ -9,11 +9,9 @@ import {
   IPlanRepository,
   PLAN_REPOSITORY_TOKEN,
 } from '../../domain/plan/interfaces/plan-repository.interface';
-import {
-  SubscriptionStatusEnum,
-  BillingCycleEnum,
-  PlanSlugEnum,
-} from '../../domain/enums/platform-billing.enums';
+import { PlanSlugEnum } from '../../domain/enums/platform-billing.enums';
+import { daysRemaining } from '../../domain/subscription/days-remaining';
+import { newTrial } from '../../domain/subscription/new-trial';
 
 @Injectable()
 export class GetTenantSubscriptionHandler {
@@ -29,55 +27,16 @@ export class GetTenantSubscriptionHandler {
   async execute(query: GetTenantSubscriptionQuery): Promise<TenantSubscriptionResponseDto> {
     let subscription = await this.subRepo.findByLabId(query.labId);
 
-    // JIT Self-Healing: If lab exists but is missing a subscription record, auto-provision 14-day trial
+    // The trial is normally started when the lab is made. If that failed, it starts when the lab first opens the app.
     if (!subscription) {
-      this.logger.log(`[JIT Self-Healing] Lab ${query.labId} has no subscription record. Provisioning 14-day trial.`);
-      let starterPlan = await this.planRepo.findBySlug(PlanSlugEnum.STARTER);
-      if (!starterPlan) {
-        const allPlans = await this.planRepo.findAll();
-        starterPlan = allPlans[0] || null;
-      }
-
-      if (starterPlan) {
-        const now = new Date();
-        const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-        const newSub = this.subRepo.create({
-          labId: query.labId,
-          planId: starterPlan.id,
-          status: SubscriptionStatusEnum.TRIALING,
-          billingCycle: BillingCycleEnum.MONTHLY,
-          trialStart: now,
-          trialEnd,
-          currentPeriodStart: now,
-          currentPeriodEnd: trialEnd,
-          gracePeriodEnd: null,
-        });
-        subscription = await this.subRepo.save(newSub);
-        subscription.plan = starterPlan;
+      const plan = await this.planRepo.findBySlug(PlanSlugEnum.STARTER);
+      if (plan) {
+        this.logger.warn(`Lab ${query.labId} had no subscription. A trial was started.`);
+        subscription = await this.subRepo.save(this.subRepo.create(newTrial({ labId: query.labId, planId: plan.id })));
+        subscription.plan = plan;
       }
     }
 
-    // Accurately compute days remaining in Indian Standard Time / UTC aligned days
-    const now = new Date();
-    let daysRemaining = 0;
-    if (subscription?.status === SubscriptionStatusEnum.ACTIVE && subscription.currentPeriodEnd) {
-      daysRemaining = Math.max(
-        0,
-        Math.ceil(
-          (new Date(subscription.currentPeriodEnd).getTime() - now.getTime()) /
-            (1000 * 60 * 60 * 24),
-        ),
-      );
-    } else if (subscription?.trialEnd) {
-      daysRemaining = Math.max(
-        0,
-        Math.ceil(
-          (new Date(subscription.trialEnd).getTime() - now.getTime()) /
-            (1000 * 60 * 60 * 24),
-        ),
-      );
-    }
-
-    return TenantSubscriptionResponseDto.from(subscription, daysRemaining);
+    return TenantSubscriptionResponseDto.from(subscription, daysRemaining(subscription));
   }
 }

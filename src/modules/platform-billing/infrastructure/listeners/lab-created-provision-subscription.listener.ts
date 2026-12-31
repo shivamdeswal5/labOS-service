@@ -9,11 +9,8 @@ import {
   IPlanRepository,
   PLAN_REPOSITORY_TOKEN,
 } from '../../domain/plan/interfaces/plan-repository.interface';
-import {
-  SubscriptionStatusEnum,
-  BillingCycleEnum,
-  PlanSlugEnum,
-} from '../../domain/enums/platform-billing.enums';
+import { BillingCycleEnum, PlanSlugEnum } from '../../domain/enums/platform-billing.enums';
+import { newTrial } from '../../domain/subscription/new-trial';
 
 @Injectable()
 export class LabCreatedProvisionSubscriptionListener {
@@ -66,26 +63,11 @@ export class LabCreatedProvisionSubscriptionListener {
           ? BillingCycleEnum.YEARLY
           : BillingCycleEnum.MONTHLY;
 
-      // 4. Provision 14-day Free Trial
-      const now = new Date();
-      const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-
-      const trialSub = this.subRepo.create({
-        labId: event.labId,
-        planId: plan.id,
-        status: SubscriptionStatusEnum.TRIALING,
-        billingCycle,
-        trialStart: now,
-        trialEnd,
-        currentPeriodStart: now,
-        currentPeriodEnd: trialEnd,
-        gracePeriodEnd: null,
-      });
-
-      await this.subRepo.save(trialSub);
+      // 4. Start the free trial
+      await this.subRepo.save(this.subRepo.create(newTrial({ labId: event.labId, planId: plan.id, billingCycle })));
 
       this.logger.log(
-        `[14-Day Trial Provisioned] Lab: "${event.labName}" (${event.labId}) | Plan: ${plan.name} (${plan.slug}) | Validity: 14 days (ends ${trialEnd.toISOString()})`,
+        `[Trial Started] Lab: ${event.labId} | Plan: ${plan.slug}`,
       );
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);

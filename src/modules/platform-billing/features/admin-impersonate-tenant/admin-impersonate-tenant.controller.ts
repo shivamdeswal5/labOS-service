@@ -1,5 +1,5 @@
-import { Controller, Post, Param, Req, UseGuards } from '@nestjs/common';
-import { SuperAdminGuard } from 'src/modules/shared/guards/super-admin.guard';
+import { Controller, Post, Param, Req, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { SuperAdminGuard, type AdminRequest } from 'src/modules/shared/guards/super-admin.guard';
 import { AdminImpersonateTenantHandler, AdminImpersonateResult } from './admin-impersonate-tenant.handler';
 import { AdminImpersonateTenantCommand } from './admin-impersonate-tenant.command';
 
@@ -10,10 +10,9 @@ export class AdminImpersonateTenantController {
 
   @Post(':id/impersonate')
   async impersonate(
-    @Param('id') labId: string,
-    @Req() req: any,
+    @Param('id', ParseUUIDPipe) labId: string,
+    @Req() { user }: AdminRequest,
   ): Promise<AdminImpersonateResult> {
-    const adminEmail = req.user?.email || 'admin@pathiq.in';
-    return this.handler.execute(new AdminImpersonateTenantCommand(labId, adminEmail));
+    return this.handler.execute(new AdminImpersonateTenantCommand(labId, user.email));
   }
 }

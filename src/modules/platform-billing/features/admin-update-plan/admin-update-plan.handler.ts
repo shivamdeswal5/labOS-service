@@ -1,19 +1,24 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { AdminUpdatePlanCommand } from './admin-update-plan.command';
 import { PlatformPlan } from '../../domain/entities/platform-plan.entity';
 import {
   IPlanRepository,
   PLAN_REPOSITORY_TOKEN,
 } from '../../domain/plan/interfaces/plan-repository.interface';
+import {
+  ADMIN_ACTION_REPOSITORY_TOKEN,
+  type IAdminActionRepository,
+} from '../../domain/admin-action/interfaces/admin-action-repository.interface';
+import { AdminActionEnum } from '../../domain/enums/admin-action.enum';
 import { PlanNotFoundException } from '../../domain/exceptions/platform-billing.exceptions';
 
 @Injectable()
 export class AdminUpdatePlanHandler {
-  private readonly logger = new Logger(AdminUpdatePlanHandler.name);
-
   constructor(
     @Inject(PLAN_REPOSITORY_TOKEN)
     private readonly planRepo: IPlanRepository,
+    @Inject(ADMIN_ACTION_REPOSITORY_TOKEN)
+    private readonly adminActions: IAdminActionRepository,
   ) {}
 
   async execute(command: AdminUpdatePlanCommand): Promise<PlatformPlan> {
@@ -34,9 +39,12 @@ export class AdminUpdatePlanHandler {
 
     const saved = await this.planRepo.save(plan);
 
-    this.logger.log(
-      `[Admin Plan Updated] Plan: ${plan.slug} (${plan.id}) | Monthly: ₹${plan.monthlyPriceInr} | Yearly: ₹${plan.yearlyPriceInr} | Active: ${plan.isActive} | Admin: ${adminEmail}`,
-    );
+    await this.adminActions.record({
+      action: AdminActionEnum.PLAN_CHANGED,
+      labId: null,
+      adminEmail,
+      detail: `${plan.name}: ₹${plan.monthlyPriceInr} a month, ₹${plan.yearlyPriceInr} a year`,
+    });
 
     return saved;
   }

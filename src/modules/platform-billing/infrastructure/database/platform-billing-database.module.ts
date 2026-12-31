@@ -6,6 +6,11 @@ import { PlatformPayment } from '../../domain/entities/platform-payment.entity';
 import { WebhookEvent } from '../../domain/entities/webhook-event.entity';
 import { SubscriptionInvoice } from '../../domain/entities/subscription-invoice.entity';
 
+import { AdminAction } from '../../domain/entities/admin-action.entity';
+import { ADMIN_ACTION_REPOSITORY_TOKEN } from '../../domain/admin-action/interfaces/admin-action-repository.interface';
+import { LabIncomeQuery } from './queries/lab-income.query';
+import { LabUsageQuery } from './queries/lab-usage.query';
+import { AdminActionRepository } from './repositories/admin-action.repository';
 import { PlanRepository } from './repositories/plan.repository';
 import { SubscriptionRepository } from './repositories/subscription.repository';
 import { PaymentRepository } from './repositories/payment.repository';
@@ -24,6 +29,7 @@ import { WEBHOOK_EVENT_REPOSITORY_TOKEN } from '../../domain/webhook/interfaces/
       PlatformPayment,
       WebhookEvent,
       SubscriptionInvoice,
+      AdminAction,
     ]),
   ],
   providers: [
@@ -43,12 +49,21 @@ import { WEBHOOK_EVENT_REPOSITORY_TOKEN } from '../../domain/webhook/interfaces/
       provide: WEBHOOK_EVENT_REPOSITORY_TOKEN,
       useClass: WebhookEventRepository,
     },
+    {
+      provide: ADMIN_ACTION_REPOSITORY_TOKEN,
+      useClass: AdminActionRepository,
+    },
+    LabUsageQuery,
+    LabIncomeQuery,
   ],
   exports: [
     PLAN_REPOSITORY_TOKEN,
     SUBSCRIPTION_REPOSITORY_TOKEN,
     PAYMENT_REPOSITORY_TOKEN,
     WEBHOOK_EVENT_REPOSITORY_TOKEN,
+    ADMIN_ACTION_REPOSITORY_TOKEN,
+    LabUsageQuery,
+    LabIncomeQuery,
   ],
 })
 export class PlatformBillingDatabaseModule {}

@@ -18,7 +18,7 @@ import { SuperAdminGuard } from 'src/modules/shared/guards/super-admin.guard';
 const EXPECTED_ACCESS: Record<string, string> = {
   // Patient billing (the lab's own money)
   'POST /expenses': 'O', 'GET /expenses': 'O', 'GET /expenses/:id': 'O', 'PATCH /expenses/:id': 'O', 'DELETE /expenses/:id': 'O',
-  'GET /billing/financial-summary': 'O', 'GET /billing/cash-book': 'O,T', 'POST /billing/cash-counts': 'O,T', 'GET /billing/payments': 'O,T',
+  'GET /billing/financial-summary': 'O', 'GET /billing/day-summary': 'O', 'GET /billing/cash-book': 'O,T', 'POST /billing/cash-counts': 'O,T', 'GET /billing/payments': 'O,T',
   'POST /invoices/:id/money-back': 'O,T',
   'POST /invoices': 'O,T', 'GET /invoices': 'O,T', 'GET /invoices/:id': 'O,T', 'POST /invoices/:id/payments': 'O,T',
   // Home collections
@@ -46,6 +46,7 @@ const EXPECTED_ACCESS: Record<string, string> = {
   'POST /billing/admin/tenants/:id/extend-trial': 'SUPER_ADMIN', 'POST /billing/admin/tenants/:id/impersonate': 'SUPER_ADMIN',
   'POST /billing/admin/tenants/:id/owner-link': 'SUPER_ADMIN',
   'POST /billing/admin/tenants/:id/purge-test-data': 'SUPER_ADMIN', 'PATCH /billing/admin/tenants/:id/status': 'SUPER_ADMIN',
+  'GET /billing/admin/tenants/:id/history': 'SUPER_ADMIN', 'POST /billing/admin/payments/:id/refuse': 'SUPER_ADMIN',
   'GET /billing/admin/payments': 'SUPER_ADMIN', 'GET /billing/admin/plans': 'SUPER_ADMIN',
   'PATCH /billing/admin/plans/:id': 'SUPER_ADMIN', 'POST /billing/admin/manual-activation': 'SUPER_ADMIN',
   // Referring doctors, send-outs

@@ -1,5 +1,5 @@
-import { Controller, Post, Param, Body, Req, UseGuards } from '@nestjs/common';
-import { SuperAdminGuard } from 'src/modules/shared/guards/super-admin.guard';
+import { Controller, Post, Param, Body, Req, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { SuperAdminGuard, type AdminRequest } from 'src/modules/shared/guards/super-admin.guard';
 import { AdminExtendTrialHandler, AdminExtendTrialResult } from './admin-extend-trial.handler';
 import { AdminExtendTrialDto } from './admin-extend-trial.dto';
 import { AdminExtendTrialCommand } from './admin-extend-trial.command';
@@ -11,11 +11,10 @@ export class AdminExtendTrialController {
 
   @Post(':id/extend-trial')
   async extendTrial(
-    @Param('id') labId: string,
+    @Param('id', ParseUUIDPipe) labId: string,
     @Body() dto: AdminExtendTrialDto,
-    @Req() req: any,
+    @Req() { user }: AdminRequest,
   ): Promise<AdminExtendTrialResult> {
-    const adminEmail = req.user?.email || 'admin@pathiq.in';
-    return this.handler.execute(new AdminExtendTrialCommand(labId, dto, adminEmail));
+    return this.handler.execute(new AdminExtendTrialCommand(labId, dto, user.email));
   }
 }

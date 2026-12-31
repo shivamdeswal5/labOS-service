@@ -10,6 +10,7 @@ import { CashCount } from 'src/modules/billing/domain/cash-count/cash-count.enti
 import { CASH_COUNT_REPOSITORY_TOKEN } from 'src/modules/billing/domain/cash-count/interfaces/cash-count-repository.interface';
 import { CashCountRepository } from './repositories/cash-count.repository';
 import { InvoiceRepository } from './repositories/invoice.repository';
+import { DaySummaryQuery } from './queries/day-summary.query';
 import { ExpenseRepository } from './repositories/expense.repository';
 
 @Module({
@@ -35,7 +36,8 @@ import { ExpenseRepository } from './repositories/expense.repository';
       provide: CASH_COUNT_REPOSITORY_TOKEN,
       useClass: CashCountRepository,
     },
+    DaySummaryQuery,
   ],
-  exports: [INVOICE_REPOSITORY_TOKEN, EXPENSE_REPOSITORY_TOKEN, CASH_COUNT_REPOSITORY_TOKEN],
+  exports: [INVOICE_REPOSITORY_TOKEN, EXPENSE_REPOSITORY_TOKEN, CASH_COUNT_REPOSITORY_TOKEN, DaySummaryQuery],
 })
 export class BillingDatabaseModule {}

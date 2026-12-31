@@ -10,7 +10,8 @@ import {
   IPaymentRepository,
   PAYMENT_REPOSITORY_TOKEN,
 } from '../../domain/payment/interfaces/payment-repository.interface';
-import { PaymentStatusEnum } from '../../domain/enums/platform-billing.enums';
+import { MANUAL_UTR, PaymentStatusEnum } from '../../domain/enums/platform-billing.enums';
+import { EntityConflictException } from 'src/modules/shared/domain/exceptions/entity-conflict.exception';
 import { DuplicateUtrException } from '../../domain/exceptions/platform-billing.exceptions';
 
 @Injectable()
@@ -45,9 +46,14 @@ export class SubmitOfflinePaymentHandler {
       throw new BadRequestException('Order does not belong to your laboratory');
     }
 
+    if (payment.status === PaymentStatusEnum.SUCCESS || payment.status === PaymentStatusEnum.REFUNDED) {
+      throw new EntityConflictException('This payment is already settled, so a bank reference cannot be added to it.');
+    }
+
     payment.providerPaymentId = cleanUtr;
-    payment.paymentMethod = 'MANUAL_UTR';
+    payment.paymentMethod = MANUAL_UTR;
     payment.status = PaymentStatusEnum.PENDING;
+    payment.failureReason = null;
     payment.paymentDetails = {
       ...payment.paymentDetails,
       utrNumber: cleanUtr,

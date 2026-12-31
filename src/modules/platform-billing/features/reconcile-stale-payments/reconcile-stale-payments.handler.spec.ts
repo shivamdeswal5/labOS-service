@@ -84,6 +84,22 @@ describe('ReconcileStalePaymentsHandler', () => {
     expect(mockWebhookHandler.activateSubscriptionFromPayment).not.toHaveBeenCalled();
   });
 
+  it('leaves a reported bank transfer to be checked by hand, although the online payment of its order failed', async () => {
+    const transfer = {
+      id: 'pay-transfer',
+      providerOrderId: 'order_failed_789',
+      paymentMethod: 'MANUAL_UTR',
+      status: PaymentStatusEnum.PENDING,
+    };
+    mockPaymentRepo.findStalePending.mockResolvedValueOnce([transfer]);
+    mockRazorpayAdapter.fetchPaymentStatus.mockResolvedValueOnce({ status: PaymentStatusEnum.FAILED });
+
+    await handler.execute();
+
+    expect(transfer.status).toBe(PaymentStatusEnum.PENDING);
+    expect(mockPaymentRepo.save).not.toHaveBeenCalled();
+  });
+
   it('should recover missing invoice PDFs by re-enqueuing pg-boss jobs', async () => {
     mockPaymentRepo.findStalePending.mockResolvedValueOnce([]);
     mockPaymentRepo.findInvoicesMissingPdf.mockResolvedValueOnce([

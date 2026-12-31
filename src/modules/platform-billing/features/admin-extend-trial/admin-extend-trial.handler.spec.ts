@@ -9,6 +9,7 @@ describe('AdminExtendTrialHandler', () => {
   let mockSubscriptionRepo: any;
   let mockPlanRepo: any;
   let mockEventsGateway: any;
+  let mockAdminActions: any;
 
   beforeEach(() => {
     mockSubscriptionRepo = {
@@ -25,9 +26,12 @@ describe('AdminExtendTrialHandler', () => {
       publishToClients: vi.fn(),
     };
 
+    mockAdminActions = { record: vi.fn() };
+
     handler = new AdminExtendTrialHandler(
       mockSubscriptionRepo,
       mockPlanRepo,
+      mockAdminActions,
       mockEventsGateway,
     );
   });
@@ -89,5 +93,19 @@ describe('AdminExtendTrialHandler', () => {
     expect(result.success).toBe(true);
     expect(result.status).toBe(SubscriptionStatusEnum.TRIALING);
     expect(mockSub.status).toBe(SubscriptionStatusEnum.TRIALING);
+  });
+
+  it('starts a trial of the days asked for when the lab has none yet, and records who did it', async () => {
+    mockSubscriptionRepo.findByLabId.mockResolvedValueOnce(null);
+    mockPlanRepo.findBySlug.mockResolvedValueOnce({ id: 'plan-starter' });
+
+    const result = await handler.execute(new AdminExtendTrialCommand('lab-1', { days: 30 }, 'admin@pathiq.in'));
+
+    const days = (new Date(result.newTrialEnd).getTime() - Date.now()) / (24 * 60 * 60 * 1000);
+    expect(Math.round(days)).toBe(30);
+    expect(result.status).toBe(SubscriptionStatusEnum.TRIALING);
+    expect(mockAdminActions.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'TRIAL_EXTENDED', labId: 'lab-1', adminEmail: 'admin@pathiq.in', detail: '30 more days' }),
+    );
   });
 });

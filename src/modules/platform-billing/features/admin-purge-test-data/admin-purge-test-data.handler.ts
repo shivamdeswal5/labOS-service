@@ -1,107 +1,75 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { EntityNotFoundException } from 'src/modules/shared/domain/exceptions/entity-not-found.exception';
+import { DataSource, type EntityManager } from 'typeorm';
+import {
+  ADMIN_ACTION_REPOSITORY_TOKEN,
+  type IAdminActionRepository,
+} from '../../domain/admin-action/interfaces/admin-action-repository.interface';
+import { AdminActionEnum } from '../../domain/enums/admin-action.enum';
 import { AdminPurgeTestDataCommand } from './admin-purge-test-data.command';
 
 export interface AdminPurgeTestDataResult {
-  success: boolean;
-  labId: string;
   deletedCounts: {
     reports: number;
     invoices: number;
     patients: number;
     collections: number;
   };
-  purgedAt: string;
 }
 
+/** Everything a lab wrote while practising. Bills and reports come before the patients they belong to; their own lines go with them. */
+const RECORD_TABLES = [
+  'doctor_commission_ledger',
+  'notification_logs',
+  'reports',
+  'invoices',
+  'collection_requests',
+  'patients',
+  'expenses',
+  'cash_counts',
+] as const;
+
+/** Clears a lab's practice records before it starts for real. Tests, prices, doctors, staff and the plan stay. */
 @Injectable()
 export class AdminPurgeTestDataHandler {
-  private readonly logger = new Logger(AdminPurgeTestDataHandler.name);
+  constructor(
+    private readonly dataSource: DataSource,
+    @Inject(ADMIN_ACTION_REPOSITORY_TOKEN) private readonly adminActions: IAdminActionRepository,
+  ) {}
 
-  constructor(private readonly dataSource: DataSource) {}
-
-  async execute(command: AdminPurgeTestDataCommand): Promise<AdminPurgeTestDataResult> {
-    const { labId, adminEmail } = command;
-
+  async execute({ labId, confirmation, adminEmail }: AdminPurgeTestDataCommand): Promise<AdminPurgeTestDataResult> {
     return this.dataSource.transaction(async (manager) => {
-      // 1. Verify lab exists
-      const labExists = await manager.query(
-        'SELECT id, name FROM labs WHERE id = $1',
-        [labId],
-      );
-      if (!labExists || labExists.length === 0) {
-        throw new NotFoundException(`Laboratory '${labId}' not found`);
+      const [lab] = await manager.query<{ name: string }[]>('SELECT name FROM labs WHERE id = $1', [labId]);
+      if (!lab) throw new EntityNotFoundException('Lab', labId);
+      // The name and not a fixed word, so the records of the wrong lab cannot be deleted out of habit.
+      if (confirmation.trim() !== lab.name.trim()) {
+        throw new BadRequestException('The name you typed is not the name of this lab. Nothing was deleted.');
       }
-      const labName = labExists[0].name;
 
-      // 2. Cascade delete clinical report entities
-      await manager.query(
-        'DELETE FROM report_values WHERE report_id IN (SELECT id FROM reports WHERE lab_id = $1)',
-        [labId],
-      );
-      await manager.query(
-        'DELETE FROM report_panels WHERE report_id IN (SELECT id FROM reports WHERE lab_id = $1)',
-        [labId],
-      );
-      await manager.query(
-        'DELETE FROM report_amendments WHERE report_id IN (SELECT id FROM reports WHERE lab_id = $1)',
-        [labId],
-      );
-      const reportsRes = await manager.query(
-        'DELETE FROM reports WHERE lab_id = $1',
-        [labId],
-      );
-
-      // 3. Cascade delete billing invoices
-      await manager.query(
-        'DELETE FROM invoice_items WHERE invoice_id IN (SELECT id FROM invoices WHERE lab_id = $1)',
-        [labId],
-      );
-      const invoicesRes = await manager.query(
-        'DELETE FROM invoices WHERE lab_id = $1',
-        [labId],
-      );
-
-      // 4. Cascade delete collection requests & samples
-      await manager.query(
-        'DELETE FROM collection_samples WHERE collection_id IN (SELECT id FROM collection_requests WHERE lab_id = $1)',
-        [labId],
-      );
-      const collectionsRes = await manager.query(
-        'DELETE FROM collection_requests WHERE lab_id = $1',
-        [labId],
-      );
-
-      // 5. Cascade delete patients and notification logs
-      await manager.query(
-        'DELETE FROM notification_logs WHERE lab_id = $1',
-        [labId],
-      );
-      const patientsRes = await manager.query(
-        'DELETE FROM patients WHERE lab_id = $1',
-        [labId],
-      );
-
-      const reportsCount = typeof reportsRes?.[1] === 'number' ? reportsRes[1] : 0;
-      const invoicesCount = typeof invoicesRes?.[1] === 'number' ? invoicesRes[1] : 0;
-      const patientsCount = typeof patientsRes?.[1] === 'number' ? patientsRes[1] : 0;
-      const collectionsCount = typeof collectionsRes?.[1] === 'number' ? collectionsRes[1] : 0;
-
-      this.logger.warn(
-        `[PILOT DATA PURGE] Lab: ${labId} (${labName}) | Purged by Super Admin: ${adminEmail} | Reports: ${reportsCount}, Invoices: ${invoicesCount}, Patients: ${patientsCount}`,
-      );
-
-      return {
-        success: true,
-        labId,
-        deletedCounts: {
-          reports: reportsCount,
-          invoices: invoicesCount,
-          patients: patientsCount,
-          collections: collectionsCount,
-        },
-        purgedAt: new Date().toISOString(),
+      const deleted = await deleteRecords(manager, labId);
+      const deletedCounts = {
+        reports: deleted.reports,
+        invoices: deleted.invoices,
+        patients: deleted.patients,
+        collections: deleted.collection_requests,
       };
+      // Inside the transaction: if this line cannot be written, nothing is deleted.
+      await this.adminActions.record({
+        action: AdminActionEnum.RECORDS_DELETED,
+        labId,
+        adminEmail,
+        detail: `${deletedCounts.patients} patients, ${deletedCounts.reports} reports, ${deletedCounts.invoices} bills, ${deletedCounts.collections} home visits`,
+      });
+      return { deletedCounts };
     });
   }
+}
+
+async function deleteRecords(manager: EntityManager, labId: string): Promise<Record<(typeof RECORD_TABLES)[number], number>> {
+  const counts = {} as Record<(typeof RECORD_TABLES)[number], number>;
+  for (const table of RECORD_TABLES) {
+    const [, count] = await manager.query<[unknown[], number]>(`DELETE FROM ${table} WHERE lab_id = $1`, [labId]);
+    counts[table] = count;
+  }
+  return counts;
 }

@@ -16,6 +16,8 @@ import { AdminGetPlansModule } from './features/admin-get-plans/admin-get-plans.
 import { AdminUpdatePlanModule } from './features/admin-update-plan/admin-update-plan.module';
 import { AdminImpersonateTenantModule } from './features/admin-impersonate-tenant/admin-impersonate-tenant.module';
 import { AdminPurgeTestDataModule } from './features/admin-purge-test-data/admin-purge-test-data.module';
+import { AdminRefusePaymentModule } from './features/admin-refuse-payment/admin-refuse-payment.module';
+import { AdminGetTenantHistoryModule } from './features/admin-get-tenant-history/admin-get-tenant-history.module';
 import { PreviewSubscriptionTransitionModule } from './features/preview-subscription-transition/preview-subscription-transition.module';
 import { ScheduleSubscriptionDowngradeModule } from './features/schedule-subscription-downgrade/schedule-subscription-downgrade.module';
 import { CancelScheduledDowngradeModule } from './features/cancel-scheduled-downgrade/cancel-scheduled-downgrade.module';
@@ -56,6 +58,8 @@ import { SubscriptionIntakeGuard } from './guards/subscription-intake.guard';
     AdminUpdatePlanModule,
     AdminImpersonateTenantModule,
     AdminPurgeTestDataModule,
+    AdminRefusePaymentModule,
+    AdminGetTenantHistoryModule,
     PreviewSubscriptionTransitionModule,
     ScheduleSubscriptionDowngradeModule,
     CancelScheduledDowngradeModule,

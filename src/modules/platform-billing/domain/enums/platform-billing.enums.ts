@@ -32,6 +32,9 @@ export enum PaymentProviderEnum {
   MANUAL = 'MANUAL',
 }
 
+/** `paymentMethod` of a bank transfer: the lab gives its reference (UTR) and we check it by hand. */
+export const MANUAL_UTR = 'MANUAL_UTR';
+
 export enum WebhookEventStatusEnum {
   PENDING = 'PENDING',
   PROCESSING = 'PROCESSING',

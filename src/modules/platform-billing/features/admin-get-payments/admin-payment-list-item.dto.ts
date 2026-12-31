@@ -11,6 +11,7 @@ export class AdminPaymentListItemDto {
   planName: string | null;
   billingCycle: string | null;
   createdAt: string;
+  failureReason: string | null;
   details: Record<string, any>;
 }
 

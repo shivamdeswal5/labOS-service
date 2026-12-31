@@ -30,7 +30,7 @@ export class CreatePlatformPaymentsTable1710000008003 implements MigrationInterf
 
       CREATE INDEX IF NOT EXISTS "IDX_platform_payments_lab_id" ON "platform_payments" ("lab_id");
       CREATE INDEX IF NOT EXISTS "IDX_platform_payments_provider_order_id" ON "platform_payments" ("provider_order_id");
-      CREATE INDEX IF NOT EXISTS "IDX_platform_payments_provider_payment_id" ON "platform_payments" ("provider_payment_id");
+      CREATE UNIQUE INDEX IF NOT EXISTS "UQ_platform_payments_provider_payment_id" ON "platform_payments" ("provider_payment_id");
       CREATE INDEX IF NOT EXISTS "IDX_platform_payments_status_created_at" ON "platform_payments" ("status", "created_at");
     `);
   }

@@ -2,6 +2,11 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Logger }
 import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from 'src/modules/shared/decorators/current-user.decorator';
 
+/** A request that passed `SuperAdminGuard`: it always has the email that is on the allowlist. */
+export interface AdminRequest {
+  user: { email: string };
+}
+
 /**
  * LabOS staff only (admin panel, cross-lab operations). Access is granted solely by the SUPER_ADMIN_EMAILS
  * allowlist; with an empty allowlist nobody is a super admin (fail closed). Lab roles never grant it.

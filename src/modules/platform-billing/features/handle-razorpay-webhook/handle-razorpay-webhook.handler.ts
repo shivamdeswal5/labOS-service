@@ -32,6 +32,7 @@ import { PlatformPayment } from '../../domain/entities/platform-payment.entity';
 import { TenantSubscription } from '../../domain/entities/tenant-subscription.entity';
 import { SubscriptionInvoice } from '../../domain/entities/subscription-invoice.entity';
 import { PlatformPlan } from '../../domain/entities/platform-plan.entity';
+import { nextInvoiceNumber } from '../../infrastructure/database/queries/next-invoice-number';
 import { EventsGateway } from 'src/modules/websockets/infrastructure/gateways/events.gateway';
 import { RealtimeRoomBuilder } from 'src/modules/websockets/contracts/realtime-room.builder';
 import { RealtimeChannelEnum } from 'src/modules/websockets/contracts/enums/realtime-channel.enum';
@@ -281,10 +282,8 @@ export class HandleRazorpayWebhookHandler {
 
       await paymentRepo.save(payment);
 
-      // 6. Generate Statutory GST Tax Invoice with Monotonic DB Sequence
-      const seqResult = await manager.query("SELECT nextval('subscription_invoice_seq') as seq");
-      const seqNum = seqResult[0]?.seq || seqResult[0]?.nextval || Date.now().toString().slice(-6);
-      const invoiceNumber = `PATHIQ-INV-${now.getFullYear()}-${String(seqNum).padStart(6, '0')}`;
+      // 6. Generate Statutory GST Tax Invoice
+      const invoiceNumber = await nextInvoiceNumber(manager, now);
 
       const totalInr = (payment.amountInPaise || 0) / 100;
       const subtotalInr = Number((totalInr / 1.18).toFixed(2));

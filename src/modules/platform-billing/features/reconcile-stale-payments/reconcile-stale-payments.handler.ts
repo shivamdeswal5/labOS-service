@@ -6,7 +6,7 @@ import {
 } from '../../domain/payment/interfaces/payment-repository.interface';
 import { RazorpayGatewayAdapter } from '../../infrastructure/adapters/razorpay.adapter';
 import { HandleRazorpayWebhookHandler } from '../handle-razorpay-webhook/handle-razorpay-webhook.handler';
-import { PaymentStatusEnum } from '../../domain/enums/platform-billing.enums';
+import { MANUAL_UTR, PaymentStatusEnum } from '../../domain/enums/platform-billing.enums';
 import { PgBossService, QUEUE_NAMES } from 'src/modules/shared/infrastructure/queue/pg-boss.service';
 
 @Injectable()
@@ -53,7 +53,8 @@ export class ReconcileStalePaymentsHandler {
             paymentMethod: gatewayStatus.paymentMethod,
           });
           reconciledCount++;
-        } else if (gatewayStatus && gatewayStatus.status === PaymentStatusEnum.FAILED) {
+        } else if (gatewayStatus?.status === PaymentStatusEnum.FAILED && payment.paymentMethod !== MANUAL_UTR) {
+          // A lab whose online payment failed may have paid by bank transfer instead: that one waits for our check.
           payment.status = PaymentStatusEnum.EXPIRED;
           await this.paymentRepo.save(payment);
         }

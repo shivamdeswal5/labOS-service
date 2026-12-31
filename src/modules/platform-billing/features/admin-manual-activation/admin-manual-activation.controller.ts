@@ -1,5 +1,5 @@
 import { Controller, Post, Body, Req, UseGuards } from '@nestjs/common';
-import { SuperAdminGuard } from 'src/modules/shared/guards/super-admin.guard';
+import { SuperAdminGuard, type AdminRequest } from 'src/modules/shared/guards/super-admin.guard';
 import { AdminManualActivationHandler, AdminManualActivationResult } from './admin-manual-activation.handler';
 import { AdminManualActivationDto } from './admin-manual-activation.dto';
 import { AdminManualActivationCommand } from './admin-manual-activation.command';
@@ -12,9 +12,8 @@ export class AdminManualActivationController {
   @Post('manual-activation')
   async manualActivation(
     @Body() dto: AdminManualActivationDto,
-    @Req() req: any,
+    @Req() { user }: AdminRequest,
   ): Promise<AdminManualActivationResult> {
-    const adminEmail = req.user?.email || 'admin@pathiq.in';
-    return this.handler.execute(new AdminManualActivationCommand(dto, adminEmail));
+    return this.handler.execute(new AdminManualActivationCommand(dto, user.email));
   }
 }

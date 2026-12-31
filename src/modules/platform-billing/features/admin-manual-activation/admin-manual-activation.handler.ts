@@ -1,32 +1,29 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import {
-  IPaymentRepository,
-  PAYMENT_REPOSITORY_TOKEN,
-} from '../../domain/payment/interfaces/payment-repository.interface';
-import {
-  ISubscriptionRepository,
-  SUBSCRIPTION_REPOSITORY_TOKEN,
-} from '../../domain/subscription/interfaces/subscription-repository.interface';
-import {
-  IPlanRepository,
-  PLAN_REPOSITORY_TOKEN,
-} from '../../domain/plan/interfaces/plan-repository.interface';
+import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
+import { IPlanRepository, PLAN_REPOSITORY_TOKEN } from '../../domain/plan/interfaces/plan-repository.interface';
 import { EventsGateway } from 'src/modules/websockets/infrastructure/gateways/events.gateway';
 import { RealtimeRoomBuilder } from 'src/modules/websockets/contracts/realtime-room.builder';
 import { RealtimeChannelEnum } from 'src/modules/websockets/contracts/enums/realtime-channel.enum';
-import { EventMessage } from 'src/modules/websockets/contracts/event-message.interface';
-import { AdminManualActivationCommand } from './admin-manual-activation.command';
+import { AdminAction } from '../../domain/entities/admin-action.entity';
+import { PlatformPayment } from '../../domain/entities/platform-payment.entity';
+import { PlatformPlan } from '../../domain/entities/platform-plan.entity';
+import { SubscriptionInvoice } from '../../domain/entities/subscription-invoice.entity';
+import { TenantSubscription } from '../../domain/entities/tenant-subscription.entity';
+import { AdminActionEnum } from '../../domain/enums/admin-action.enum';
 import {
   SubscriptionStatusEnum,
   BillingCycleEnum,
+  MANUAL_UTR,
   PaymentProviderEnum,
   PaymentStatusEnum,
 } from '../../domain/enums/platform-billing.enums';
-import {
-  DuplicateUtrException,
-  PlanNotFoundException,
-} from '../../domain/exceptions/platform-billing.exceptions';
+import { DuplicateUtrException, PlanNotFoundException } from '../../domain/exceptions/platform-billing.exceptions';
+import { nextInvoiceNumber } from '../../infrastructure/database/queries/next-invoice-number';
+import { AdminManualActivationCommand } from './admin-manual-activation.command';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const UNIQUE_VIOLATION = '23505';
 
 export interface AdminManualActivationResult {
   success: boolean;
@@ -37,160 +34,170 @@ export interface AdminManualActivationResult {
   periodEnd: string;
 }
 
+/** Starts or extends a plan that was paid by bank transfer. */
 @Injectable()
 export class AdminManualActivationHandler {
   private readonly logger = new Logger(AdminManualActivationHandler.name);
 
   constructor(
-    @Inject(PAYMENT_REPOSITORY_TOKEN)
-    private readonly paymentRepo: IPaymentRepository,
-    @Inject(SUBSCRIPTION_REPOSITORY_TOKEN)
-    private readonly subscriptionRepo: ISubscriptionRepository,
+    private readonly dataSource: DataSource,
     @Inject(PLAN_REPOSITORY_TOKEN)
     private readonly planRepo: IPlanRepository,
     private readonly eventsGateway: EventsGateway,
   ) {}
 
   async execute(command: AdminManualActivationCommand): Promise<AdminManualActivationResult> {
-    const { dto, adminEmail } = command;
-    const cleanUtr = dto.utrNumber.trim();
+    const { planSlug, utrNumber } = command.dto;
+    const plan = await this.planRepo.findBySlug(planSlug);
+    if (!plan) throw new PlanNotFoundException(planSlug);
 
-    // 1. A reference can be credited once. The lab's own transfer still waiting for this check is what we approve here.
-    const existingPayment = await this.paymentRepo.findByPaymentId(cleanUtr);
-    const submittedPayment =
-      existingPayment?.labId === dto.labId && existingPayment.status === PaymentStatusEnum.PENDING ? existingPayment : null;
-    if (existingPayment && !submittedPayment) {
-      this.logger.warn(
-        `Manual activation rejected: UTR ${cleanUtr} was already credited to payment ${existingPayment.id}`,
-      );
-      throw new DuplicateUtrException(cleanUtr);
-    }
+    // The plan, the payment, the invoice and the history line are saved together, or none of them is.
+    const result = await this.dataSource
+      .transaction((manager) => this.startPlan(manager, command, plan))
+      .catch((error: unknown) => {
+        // Two approvals of one reference at the same moment: the database lets only the first through.
+        if (isReferenceTaken(error)) throw new DuplicateUtrException(utrNumber.trim());
+        throw error;
+      });
 
-    // 2. Fetch target platform plan
-    const plan = await this.planRepo.findBySlug(dto.planSlug);
-    if (!plan) {
-      throw new PlanNotFoundException(dto.planSlug);
-    }
+    this.tellLab(command.dto.labId, plan, result.periodEnd);
+    return result;
+  }
 
-    // The price the lab was shown when it ordered, unless a different plan is being activated.
-    const orderedDetails = submittedPayment?.paymentDetails;
-    const isAsOrdered = orderedDetails?.planSlug === dto.planSlug && orderedDetails?.billingCycle === dto.billingCycle;
-    const listPriceInPaise =
-      (dto.billingCycle === BillingCycleEnum.YEARLY ? plan.yearlyPriceInr : plan.monthlyPriceInr) * 100;
-    const amountInPaise = submittedPayment && isAsOrdered ? submittedPayment.amountInPaise : listPriceInPaise;
-
+  private async startPlan(
+    manager: EntityManager,
+    { dto, adminEmail }: AdminManualActivationCommand,
+    plan: PlatformPlan,
+  ): Promise<AdminManualActivationResult> {
+    const payments = manager.getRepository(PlatformPayment);
+    const subscriptions = manager.getRepository(TenantSubscription);
+    const utr = dto.utrNumber.trim();
+    const isYearly = dto.billingCycle === BillingCycleEnum.YEARLY;
     const now = new Date();
-    const durationDays = dto.billingCycle === BillingCycleEnum.YEARLY ? 365 : 30;
 
-    // 3. Atomically update or initialize tenant subscription
-    let subscription = await this.subscriptionRepo.findWithLock(dto.labId);
+    // A reference can be credited once. The lab's own transfer still waiting for this check is what we approve here.
+    // The payment is locked before the subscription, in the same order as for online payments.
+    const reported = await payments.findOne({ where: { providerPaymentId: utr }, lock: { mode: 'pessimistic_write' } });
+    if (reported && (reported.labId !== dto.labId || reported.status !== PaymentStatusEnum.PENDING)) {
+      this.logger.warn(`Plan not started: UTR ${utr} already belongs to payment ${reported.id}`);
+      throw new DuplicateUtrException(utr);
+    }
 
-    // Paying early for the same plan adds to the days already paid for, as online renewals do.
-    const paidUntil = subscription?.currentPeriodEnd ? new Date(subscription.currentPeriodEnd) : null;
-    const isEarlyRenewal =
-      subscription?.status === SubscriptionStatusEnum.ACTIVE &&
-      subscription.planId === plan.id &&
-      subscription.billingCycle === dto.billingCycle &&
-      paidUntil !== null &&
-      paidUntil > now;
-    const periodStart = isEarlyRenewal && paidUntil ? paidUntil : now;
-    const periodEnd = new Date(periodStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
-    if (!subscription) {
-      subscription = this.subscriptionRepo.create({
-        labId: dto.labId,
+    // The price the lab was shown when it ordered, unless a different plan is being started.
+    const ordered = reported?.paymentDetails;
+    const isAsOrdered = ordered?.planSlug === dto.planSlug && ordered?.billingCycle === dto.billingCycle;
+    const listPriceInPaise = (isYearly ? plan.yearlyPriceInr : plan.monthlyPriceInr) * 100;
+    const amountInPaise = reported && isAsOrdered ? reported.amountInPaise : listPriceInPaise;
+
+    const current = await subscriptions.findOne({ where: { labId: dto.labId }, lock: { mode: 'pessimistic_write' } });
+    const periodStart = earlyRenewalStart(current, plan, dto.billingCycle, now) ?? now;
+    const periodEnd = new Date(periodStart.getTime() + (isYearly ? 365 : 30) * DAY_MS);
+    const subscription = await subscriptions.save(
+      Object.assign(current ?? subscriptions.create({ labId: dto.labId, trialStart: now, trialEnd: now }), {
         planId: plan.id,
         status: SubscriptionStatusEnum.ACTIVE,
         billingCycle: dto.billingCycle,
-        trialStart: now,
-        trialEnd: now,
         currentPeriodStart: periodStart,
         currentPeriodEnd: periodEnd,
         gracePeriodEnd: null,
-      });
-    } else {
-      subscription.planId = plan.id;
-      subscription.status = SubscriptionStatusEnum.ACTIVE;
-      subscription.billingCycle = dto.billingCycle;
-      subscription.currentPeriodStart = periodStart;
-      subscription.currentPeriodEnd = periodEnd;
-      subscription.gracePeriodEnd = null;
-      subscription.scheduledPlanId = null;
-      subscription.scheduledBillingCycle = null;
-      subscription.scheduledAt = null;
-    }
-    subscription = await this.subscriptionRepo.save(subscription);
-
-    // 4. Settle the lab's submitted transfer, or record one it reported to us directly
-    const payment = submittedPayment ?? this.paymentRepo.create({ providerOrderId: `manual_${Date.now()}` });
-    Object.assign(payment, {
-      labId: dto.labId,
-      subscriptionId: subscription.id,
-      provider: PaymentProviderEnum.MANUAL,
-      providerPaymentId: cleanUtr,
-      amountInPaise,
-      currency: 'INR',
-      status: PaymentStatusEnum.SUCCESS,
-      paymentMethod: 'MANUAL_UTR',
-      paymentDetails: {
-        ...orderedDetails,
-        planSlug: plan.slug,
-        billingCycle: dto.billingCycle,
-        offlineStatus: 'VERIFIED',
-        utr: cleanUtr,
-        approvedBy: adminEmail,
-        approvedAt: now.toISOString(),
-        // The lab's own remark stays in `notes`.
-        approvalNotes: dto.notes ?? null,
-      },
-    });
-    const savedPayment = await this.paymentRepo.save(payment);
-
-    // 5. Generate official GST Tax Invoice
-    const subtotal = amountInPaise / 100;
-    const invoiceNumber = `PATHIQ-INV-${now.getFullYear()}-${String(Date.now()).slice(-6)}`;
-    const invoice = await this.paymentRepo.createInvoice({
-      invoiceNumber,
-      labId: dto.labId,
-      paymentId: savedPayment.id,
-      amountInr: subtotal,
-      subtotalInr: subtotal,
-      taxAmountInr: 0,
-      billingPeriodStart: periodStart,
-      billingPeriodEnd: periodEnd,
-      status: 'PAID',
-    });
-
-    // 6. Broadcast Realtime WebSocket event to unlock lab owner's screen instantly
-    try {
-      const realtimeMessage: EventMessage = {
-        channels: [RealtimeRoomBuilder.lab(dto.labId)],
-        event: RealtimeChannelEnum.SUBSCRIPTION_ACTIVATED,
-        timestamp: new Date().toISOString(),
-        traceId: randomUUID(),
-        payload: {
-          labId: dto.labId,
-          planSlug: plan.slug,
-          planName: plan.name,
-          currentPeriodEnd: periodEnd.toISOString(),
-          status: SubscriptionStatusEnum.ACTIVE,
-        },
-      };
-      this.eventsGateway.publishToClients(realtimeMessage);
-    } catch (wsErr: any) {
-      this.logger.warn(`Failed to broadcast realtime activation: ${wsErr.message}`);
-    }
-
-    this.logger.log(
-      `[Offline UTR Activated] Lab: ${dto.labId} | Plan: ${plan.slug} | UTR: ${cleanUtr} | ApprovedBy: ${adminEmail}`,
+        scheduledPlanId: null,
+        scheduledBillingCycle: null,
+        scheduledAt: null,
+      }),
     );
+
+    const payment = await payments.save(
+      Object.assign(reported ?? payments.create({ providerOrderId: `manual_${randomUUID()}` }), {
+        labId: dto.labId,
+        subscriptionId: subscription.id,
+        provider: PaymentProviderEnum.MANUAL,
+        providerPaymentId: utr,
+        amountInPaise,
+        currency: 'INR',
+        status: PaymentStatusEnum.SUCCESS,
+        paymentMethod: MANUAL_UTR,
+        paymentDetails: {
+          ...ordered,
+          planSlug: plan.slug,
+          billingCycle: dto.billingCycle,
+          offlineStatus: 'VERIFIED',
+          utr,
+          approvedBy: adminEmail,
+          approvedAt: now.toISOString(),
+          // The lab's own remark stays in `notes`.
+          approvalNotes: dto.notes ?? null,
+        },
+      }),
+    );
+
+    const amountInr = amountInPaise / 100;
+    const invoices = manager.getRepository(SubscriptionInvoice);
+    const invoice = await invoices.save(
+      invoices.create({
+        invoiceNumber: await nextInvoiceNumber(manager, now),
+        labId: dto.labId,
+        paymentId: payment.id,
+        amountInr,
+        subtotalInr: amountInr,
+        taxAmountInr: 0,
+        billingPeriodStart: periodStart,
+        billingPeriodEnd: periodEnd,
+        status: 'PAID',
+      }),
+    );
+
+    await manager.getRepository(AdminAction).insert({
+      action: AdminActionEnum.PLAN_STARTED,
+      labId: dto.labId,
+      adminEmail,
+      detail: `${plan.name}, ${isYearly ? 'a year' : 'a month'}, ₹${amountInr}, bank reference ${utr}`,
+    });
 
     return {
       success: true,
-      paymentId: savedPayment.id,
+      paymentId: payment.id,
       subscriptionId: subscription.id,
       invoiceNumber: invoice.invoiceNumber,
       planName: plan.name,
       periodEnd: periodEnd.toISOString(),
     };
   }
+
+  /** Unlocks the lab's open screens. The plan is already saved, so a failure here must not look like a failed payment. */
+  private tellLab(labId: string, plan: PlatformPlan, currentPeriodEnd: string): void {
+    try {
+      this.eventsGateway.publishToClients({
+        channels: [RealtimeRoomBuilder.lab(labId)],
+        event: RealtimeChannelEnum.SUBSCRIPTION_ACTIVATED,
+        timestamp: new Date().toISOString(),
+        traceId: randomUUID(),
+        payload: {
+          labId,
+          planSlug: plan.slug,
+          planName: plan.name,
+          currentPeriodEnd,
+          status: SubscriptionStatusEnum.ACTIVE,
+        },
+      });
+    } catch (error) {
+      this.logger.warn(`The lab was not told live that its plan started: ${(error as Error).message}`);
+    }
+  }
 }
+
+/** Paying early for the same plan adds to the days already paid for, as online renewals do. */
+function earlyRenewalStart(
+  current: TenantSubscription | null,
+  plan: PlatformPlan,
+  billingCycle: BillingCycleEnum,
+  now: Date,
+): Date | null {
+  const isSamePaidPlan =
+    current?.status === SubscriptionStatusEnum.ACTIVE && current.planId === plan.id && current.billingCycle === billingCycle;
+  return isSamePaidPlan && current.currentPeriodEnd && current.currentPeriodEnd > now ? current.currentPeriodEnd : null;
+}
+
+const isReferenceTaken = (error: unknown): boolean =>
+  error instanceof QueryFailedError &&
+  error.driverError.code === UNIQUE_VIOLATION &&
+  error.driverError.constraint === 'UQ_platform_payments_provider_payment_id';

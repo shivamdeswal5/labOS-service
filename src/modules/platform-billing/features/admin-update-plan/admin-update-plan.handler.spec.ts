@@ -14,7 +14,7 @@ describe('AdminUpdatePlanHandler', () => {
       save: vi.fn((data) => Promise.resolve(data)),
     };
 
-    handler = new AdminUpdatePlanHandler(mockPlanRepo);
+    handler = new AdminUpdatePlanHandler(mockPlanRepo, { record: vi.fn() } as any);
   });
 
   it('should throw PlanNotFoundException when plan is not found', async () => {

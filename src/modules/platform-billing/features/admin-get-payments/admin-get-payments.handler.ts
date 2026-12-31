@@ -31,7 +31,8 @@ export class AdminGetPaymentsHandler {
         planName: p.subscription?.plan?.name || null,
         billingCycle: p.subscription?.billingCycle || null,
         createdAt: new Date(p.createdAt).toISOString(),
-        details: p.paymentDetails || {},
+        failureReason: p.failureReason,
+        details: p.paymentDetails,
       })),
     };
   }

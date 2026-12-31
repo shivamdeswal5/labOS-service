@@ -1,5 +1,5 @@
-import { Controller, Patch, Param, Body, Req, UseGuards } from '@nestjs/common';
-import { SuperAdminGuard } from 'src/modules/shared/guards/super-admin.guard';
+import { Controller, Patch, Param, Body, Req, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { SuperAdminGuard, type AdminRequest } from 'src/modules/shared/guards/super-admin.guard';
 import { AdminUpdatePlanHandler } from './admin-update-plan.handler';
 import { AdminUpdatePlanDto } from './admin-update-plan.dto';
 import { AdminUpdatePlanCommand } from './admin-update-plan.command';
@@ -12,11 +12,10 @@ export class AdminUpdatePlanController {
 
   @Patch(':id')
   async updatePlan(
-    @Param('id') planId: string,
+    @Param('id', ParseUUIDPipe) planId: string,
     @Body() dto: AdminUpdatePlanDto,
-    @Req() req: any,
+    @Req() { user }: AdminRequest,
   ): Promise<PlatformPlan> {
-    const adminEmail = req.user?.email || 'admin@pathiq.in';
-    return this.handler.execute(new AdminUpdatePlanCommand(planId, dto, adminEmail));
+    return this.handler.execute(new AdminUpdatePlanCommand(planId, dto, user.email));
   }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { ILabRepository, LAB_REPOSITORY_TOKEN } from 'src/modules/labs/domain/lab/interfaces/lab.repository.interface';
 import { RoleEnum } from 'src/modules/labs/domain/profile/enums/role.enum';
 import {
@@ -19,11 +19,14 @@ import {
 } from '../../domain/subscription/interfaces/subscription-repository.interface';
 import { AdminManualActivationCommand } from '../admin-manual-activation/admin-manual-activation.command';
 import { AdminManualActivationHandler } from '../admin-manual-activation/admin-manual-activation.handler';
+import {
+  ADMIN_ACTION_REPOSITORY_TOKEN,
+  type IAdminActionRepository,
+} from '../../domain/admin-action/interfaces/admin-action-repository.interface';
+import { AdminActionEnum } from '../../domain/enums/admin-action.enum';
+import { newTrial } from '../../domain/subscription/new-trial';
 import { AdminCreateTenantCommand } from './admin-create-tenant.command';
 import { AdminOnboardPaymentStatusEnum } from './admin-create-tenant.dto';
-
-const TRIAL_DAYS = 14;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface AdminCreateTenantResult {
   success: boolean;
@@ -46,8 +49,6 @@ interface OwnerAccount {
 /** Sets up a lab for its owner: their account, the lab, and a trial or a plan already paid by bank transfer. */
 @Injectable()
 export class AdminCreateTenantHandler {
-  private readonly logger = new Logger(AdminCreateTenantHandler.name);
-
   constructor(
     @Inject(LAB_REPOSITORY_TOKEN)
     private readonly labRepository: ILabRepository,
@@ -62,6 +63,8 @@ export class AdminCreateTenantHandler {
     private readonly supabaseService: SupabaseService,
     private readonly staffAccounts: StaffAccountService,
     private readonly manualActivationHandler: AdminManualActivationHandler,
+    @Inject(ADMIN_ACTION_REPOSITORY_TOKEN)
+    private readonly adminActions: IAdminActionRepository,
   ) {}
 
   async execute(command: AdminCreateTenantCommand): Promise<AdminCreateTenantResult> {
@@ -97,25 +100,17 @@ export class AdminCreateTenantHandler {
       );
       invoiceNumber = activation.invoiceNumber;
     } else {
-      const now = new Date();
-      const trialEnd = new Date(now.getTime() + TRIAL_DAYS * DAY_MS);
-      await this.subscriptionRepo.save(
-        this.subscriptionRepo.create({
-          labId: lab.id,
-          planId: plan.id,
-          status: SubscriptionStatusEnum.TRIALING,
-          billingCycle: dto.billingCycle,
-          trialStart: now,
-          trialEnd,
-          currentPeriodStart: now,
-          currentPeriodEnd: trialEnd,
-          gracePeriodEnd: null,
-        }),
-      );
+      const trial = newTrial({ labId: lab.id, planId: plan.id, billingCycle: dto.billingCycle });
+      await this.subscriptionRepo.save(this.subscriptionRepo.create(trial));
     }
 
     const status = isPaid ? SubscriptionStatusEnum.ACTIVE : SubscriptionStatusEnum.TRIALING;
-    this.logger.log(`[Admin Onboard] Lab: ${lab.id} | Status: ${status} | Admin: ${adminEmail}`);
+    await this.adminActions.record({
+      action: AdminActionEnum.LAB_ADDED,
+      labId: lab.id,
+      adminEmail,
+      detail: isPaid ? `${plan.name}, already paid` : `${plan.name}, free trial`,
+    });
 
     return {
       success: true,

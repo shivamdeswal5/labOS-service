@@ -13,7 +13,13 @@ import { RealtimeRoomBuilder } from 'src/modules/websockets/contracts/realtime-r
 import { RealtimeChannelEnum } from 'src/modules/websockets/contracts/enums/realtime-channel.enum';
 import { EventMessage } from 'src/modules/websockets/contracts/event-message.interface';
 import { AdminExtendTrialCommand } from './admin-extend-trial.command';
-import { SubscriptionStatusEnum, BillingCycleEnum, PlanSlugEnum } from '../../domain/enums/platform-billing.enums';
+import {
+  ADMIN_ACTION_REPOSITORY_TOKEN,
+  type IAdminActionRepository,
+} from '../../domain/admin-action/interfaces/admin-action-repository.interface';
+import { AdminActionEnum } from '../../domain/enums/admin-action.enum';
+import { newTrial } from '../../domain/subscription/new-trial';
+import { SubscriptionStatusEnum, PlanSlugEnum } from '../../domain/enums/platform-billing.enums';
 import { SubscriptionNotFoundException } from '../../domain/exceptions/platform-billing.exceptions';
 
 export interface AdminExtendTrialResult {
@@ -34,37 +40,15 @@ export class AdminExtendTrialHandler {
     private readonly subscriptionRepo: ISubscriptionRepository,
     @Inject(PLAN_REPOSITORY_TOKEN)
     private readonly planRepo: IPlanRepository,
+    @Inject(ADMIN_ACTION_REPOSITORY_TOKEN)
+    private readonly adminActions: IAdminActionRepository,
     private readonly eventsGateway: EventsGateway,
   ) {}
 
   async execute(command: AdminExtendTrialCommand): Promise<AdminExtendTrialResult> {
     const { labId, dto, adminEmail } = command;
-    let subscription = await this.subscriptionRepo.findByLabId(labId);
-
-    if (!subscription) {
-      // JIT auto-provisioning
-      const defaultPlan = await this.planRepo.findBySlug(PlanSlugEnum.STARTER);
-      if (defaultPlan) {
-        const now = new Date();
-        const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-        const newSub = this.subscriptionRepo.create({
-          labId,
-          planId: defaultPlan.id,
-          status: SubscriptionStatusEnum.TRIALING,
-          billingCycle: BillingCycleEnum.MONTHLY,
-          trialStart: now,
-          trialEnd,
-          currentPeriodStart: now,
-          currentPeriodEnd: trialEnd,
-          gracePeriodEnd: null,
-        });
-        subscription = await this.subscriptionRepo.save(newSub);
-        subscription.plan = defaultPlan;
-      } else {
-        throw new SubscriptionNotFoundException(labId);
-      }
-    }
-
+    const subscription = await this.subscriptionRepo.findByLabId(labId);
+    if (!subscription) return this.startTrial(command);
 
     const now = new Date();
     const currentTrialEnd = subscription.trialEnd ? new Date(subscription.trialEnd) : now;
@@ -104,9 +88,7 @@ export class AdminExtendTrialHandler {
       this.logger.warn(`Failed to broadcast trial extension: ${wsErr.message}`);
     }
 
-    this.logger.log(
-      `[Trial Extended] Lab: ${labId} | +${dto.days} days | NewEnd: ${newTrialEnd.toISOString()} | Admin: ${adminEmail} | Reason: ${dto.reason || 'N/A'}`,
-    );
+    await this.recordExtension(command);
 
     return {
       success: true,
@@ -116,5 +98,34 @@ export class AdminExtendTrialHandler {
       daysAdded: dto.days,
       status: subscription.status,
     };
+  }
+
+  /** The lab was made while its trial could not be started. The days asked for are then its whole trial. */
+  private async startTrial(command: AdminExtendTrialCommand): Promise<AdminExtendTrialResult> {
+    const { labId, dto } = command;
+    const plan = await this.planRepo.findBySlug(PlanSlugEnum.STARTER);
+    if (!plan) throw new SubscriptionNotFoundException(labId);
+
+    const trial = await this.subscriptionRepo.save(
+      this.subscriptionRepo.create(newTrial({ labId, planId: plan.id, days: dto.days })),
+    );
+    await this.recordExtension(command);
+    return {
+      success: true,
+      labId,
+      previousTrialEnd: trial.trialStart.toISOString(),
+      newTrialEnd: trial.trialEnd.toISOString(),
+      daysAdded: dto.days,
+      status: trial.status,
+    };
+  }
+
+  private async recordExtension({ labId, dto, adminEmail }: AdminExtendTrialCommand): Promise<void> {
+    await this.adminActions.record({
+      action: AdminActionEnum.TRIAL_EXTENDED,
+      labId,
+      adminEmail,
+      detail: [`${dto.days} more days`, dto.reason].filter(Boolean).join('. '),
+    });
   }
 }

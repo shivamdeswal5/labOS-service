@@ -186,6 +186,26 @@ paths:
                         testsBilled: { type: string }
                         amountDue: { type: number, description: Still to pay on the bill }
 
+  /billing/day-summary:
+    get:
+      tags: [Financials]
+      summary: The day in five numbers, for the owner only
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The day so far
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receivedToday: { type: number }
+                  toCollect: { type: number, description: Left to pay where the report is signed }
+                  patientsToday: { type: integer }
+                  visitsLeft: { type: integer }
+                  sentOutWaiting: { type: integer }
+
   /billing/cash-book:
     get:
       tags: [Financials]

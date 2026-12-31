@@ -7,7 +7,7 @@ import { SubscriptionStatusEnum } from '../../domain/enums/platform-billing.enum
 describe('AdminToggleTenantStatusHandler', () => {
   let handler: AdminToggleTenantStatusHandler;
   let mockSubscriptionRepo: any;
-  let mockPlanRepo: any;
+  let mockAdminActions: any;
   let mockEventsGateway: any;
 
   beforeEach(() => {
@@ -17,9 +17,7 @@ describe('AdminToggleTenantStatusHandler', () => {
       create: vi.fn((data) => data),
     };
 
-    mockPlanRepo = {
-      findBySlug: vi.fn().mockResolvedValue(null),
-    };
+    mockAdminActions = { record: vi.fn() };
 
     mockEventsGateway = {
       publishToClients: vi.fn(),
@@ -27,7 +25,7 @@ describe('AdminToggleTenantStatusHandler', () => {
 
     handler = new AdminToggleTenantStatusHandler(
       mockSubscriptionRepo,
-      mockPlanRepo,
+      mockAdminActions,
       mockEventsGateway,
     );
   });
