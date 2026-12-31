@@ -18,12 +18,12 @@ export class SeedDefaultPlatformPlans1710000008006 implements MigrationInterface
       (
         'STARTER',
         'Starter',
-        'Built for small standalone labs run by 1–2 technicians (up to 25 samples/day)',
+        'Built for small standalone labs run by 1–2 technicians (up to 50 samples/day)',
         499,
         4990,
         '{
           "max_staff_members": 2,
-          "max_samples_per_month": 500,
+          "max_samples_per_month": 1250,
           "sendout_reference_labs": false,
           "home_collection_dispatch": false,
           "custom_letterhead_calibration": true,
@@ -36,7 +36,7 @@ export class SeedDefaultPlatformPlans1710000008006 implements MigrationInterface
       (
         'GROWTH',
         'Growth',
-        'For established pathology labs with referral doctors & send-outs (25–75 samples/day)',
+        'For established pathology labs with referral doctors & send-outs (up to 80 samples/day)',
         999,
         9990,
         '{
@@ -55,7 +55,7 @@ export class SeedDefaultPlatformPlans1710000008006 implements MigrationInterface
       (
         'SCALE',
         'Scale',
-        'For high-volume diagnostic centers with home collection riders (75+ samples/day)',
+        'For high-volume diagnostic centers with home collection riders (up to 400 samples/day)',
         1999,
         19990,
         '{
